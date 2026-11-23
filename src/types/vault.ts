@@ -5,6 +5,16 @@ export type VaultCategory =
   | "legal"
   | "personal";
 
+export type VaultFileKind =
+  | "pdf"
+  | "image"
+  | "video"
+  | "audio"
+  | "text"
+  | "document"
+  | "archive"
+  | "other";
+
 export interface VaultDocument {
   id: string;
   title: string;
@@ -14,7 +24,7 @@ export interface VaultDocument {
   fileSize: number;
   fileSizeBytes?: number;
   mimeType: string;
-  fileType?: "pdf" | "image" | "document" | "archive" | "other";
+  fileType?: VaultFileKind;
   category: VaultCategory;
   tags: string[];
   notes?: string;

@@ -9,9 +9,19 @@ import {
   VaultDocumentCard,
   getCategoryVariant,
   getCategoryIcon,
+  getVaultFileKindIcon,
 } from "@/components/admin/vault/VaultDocumentCard";
 import { VaultViewerModal } from "@/components/admin/vault/VaultViewerModal";
 import { VaultEditModal } from "@/components/admin/vault/VaultEditModal";
+import {
+  VaultUploadItem,
+  VaultUploadTray,
+} from "@/components/admin/vault/VaultUploadTray";
+import {
+  formatVaultBytes,
+  VAULT_DIRECT_UPLOAD_THRESHOLD,
+  VAULT_MAX_FILE_BYTES,
+} from "@/lib/vaultFileUtils";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { DropdownPopover } from "@/components/ui/DropdownPopover";
 import { Tabs, TabItem } from "@/components/ui/Tabs";
@@ -96,9 +106,53 @@ const VIEW_MODE_OPTIONS = [
 ] as const;
 
 function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return formatVaultBytes(bytes);
+}
+
+function createUploadItemId(): string {
+  return `vault-up-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function xhrSend(
+  method: "POST" | "PUT",
+  url: string,
+  body: FormData | File,
+  headers: Record<string, string>,
+  onProgress: (percent: number) => void,
+  onUploadComplete: () => void
+): Promise<{ status: number; responseText: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url, true);
+    for (const [k, v] of Object.entries(headers)) {
+      xhr.setRequestHeader(k, v);
+    }
+
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && evt.total > 0) {
+        const pct = Math.min(92, Math.max(2, Math.round((evt.loaded / evt.total) * 92)));
+        onProgress(pct);
+      }
+    };
+
+    xhr.upload.onload = () => {
+      onUploadComplete();
+    };
+
+    xhr.onload = () => {
+      resolve({ status: xhr.status, responseText: xhr.responseText || "" });
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error during file upload. Please check your connection."));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("Upload timed out. Please try again."));
+    };
+
+    xhr.send(body);
+  });
 }
 
 export function VaultManager() {
@@ -112,9 +166,16 @@ export function VaultManager() {
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [sortBy, setSortBy] = useState<SortOption>("date-desc");
   const [isDragOver, setIsDragOver] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState<VaultUploadItem[]>([]);
   const [uploadCategory, setUploadCategory] =
     useState<VaultCategory>("personal");
+
+  const isUploading = uploadQueue.some(
+    (item) =>
+      item.status === "queued" ||
+      item.status === "uploading" ||
+      item.status === "processing"
+  );
 
   // Modals state
   const [previewDoc, setPreviewDoc] = useState<VaultDocument | null>(null);
@@ -153,54 +214,268 @@ export function VaultManager() {
     );
   }, [stats.byCategory, stats.categoryCounts]);
 
-  // 2. Upload Mutation
-  const handleUploadFiles = async (files: FileList | File[]) => {
-    if (!files || files.length === 0) return;
+  const patchUploadItem = (
+    id: string,
+    patch: Partial<VaultUploadItem>
+  ) => {
+    setUploadQueue((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
 
-    setIsUploading(true);
-    announceBrandPortalStatus({
-      tone: "saving",
-      label: "Vault Upload",
-      detail: `Encrypting & storing ${files.length} document(s)...`,
+  // 2. XHR Upload Engine (Google Drive-style per-file progress + >4MB direct signed upload)
+  const uploadSingleItem = async (item: VaultUploadItem): Promise<boolean> => {
+    if (item.fileSize > VAULT_MAX_FILE_BYTES) {
+      patchUploadItem(item.id, {
+        status: "error",
+        progress: 0,
+        error: "File exceeds the 50 MB size limit.",
+      });
+      return false;
+    }
+
+    if (item.fileSize < 4) {
+      patchUploadItem(item.id, {
+        status: "error",
+        progress: 0,
+        error: "File is empty or too small to store.",
+      });
+      return false;
+    }
+
+    patchUploadItem(item.id, {
+      status: "uploading",
+      progress: 3,
+      error: undefined,
     });
 
     try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("title", file.name.replace(/\.[^/.]+$/, ""));
-        formData.append("category", uploadCategory);
-
-        const res = await fetch("/api/admin/vault", {
+      // Large files (> 4 MB) attempt direct signed Supabase upload first to bypass Vercel's 4.5 MB cap
+      if (item.fileSize > VAULT_DIRECT_UPLOAD_THRESHOLD) {
+        const presignRes = await fetch("/api/admin/vault", {
           method: "POST",
-          body: formData,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "presign",
+            filename: item.filename,
+            fileSize: item.fileSize,
+            mimeType: item.mimeType,
+          }),
         });
 
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData?.error || `Failed to upload ${file.name}`);
+        if (presignRes.ok) {
+          const presignData = (await presignRes.json().catch(() => null)) as {
+            supported?: boolean;
+            docId?: string;
+            signedUrl?: string;
+            storageKey?: string;
+          } | null;
+
+          if (
+            presignData?.supported &&
+            presignData.signedUrl &&
+            presignData.docId &&
+            presignData.storageKey
+          ) {
+            const putRes = await xhrSend(
+              "PUT",
+              presignData.signedUrl,
+              item.file,
+              {
+                "Content-Type": item.mimeType || "application/octet-stream",
+                "x-upsert": "true",
+              },
+              (pct) => patchUploadItem(item.id, { progress: pct }),
+              () =>
+                patchUploadItem(item.id, {
+                  status: "processing",
+                  progress: 95,
+                })
+            );
+
+            if (putRes.status < 200 || putRes.status >= 300) {
+              throw new Error(`Cloud storage upload failed (HTTP ${putRes.status}).`);
+            }
+
+            const finRes = await fetch("/api/admin/vault", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "finalize",
+                docId: presignData.docId,
+                storageKey: presignData.storageKey,
+                originalFilename: item.filename,
+                title: item.filename.replace(/\.[^/.]+$/, "") || "Uploaded File",
+                fileSize: item.fileSize,
+                mimeType: item.mimeType || "application/octet-stream",
+                category: item.category,
+              }),
+            });
+
+            const finData = await finRes.json().catch(() => ({}));
+            if (!finRes.ok) {
+              throw new Error(finData?.error || "Failed to finalize vault upload.");
+            }
+
+            patchUploadItem(item.id, {
+              status: "done",
+              progress: 100,
+              document: finData.document as VaultDocument | undefined,
+            });
+            await queryClient.invalidateQueries({ queryKey: queryKeys.adminVault });
+            return true;
+          }
+        } else {
+          const errData = await presignRes.json().catch(() => ({}));
+          if (presignRes.status === 400 && errData?.error) {
+            throw new Error(errData.error);
+          }
         }
       }
 
+      // Standard encrypted server upload via FormData + XHR progress
+      const formData = new FormData();
+      formData.append("file", item.file);
+      formData.append(
+        "title",
+        item.filename.replace(/\.[^/.]+$/, "") || "Uploaded File"
+      );
+      formData.append("category", item.category);
+
+      const postRes = await xhrSend(
+        "POST",
+        "/api/admin/vault",
+        formData,
+        {},
+        (pct) => patchUploadItem(item.id, { progress: pct }),
+        () =>
+          patchUploadItem(item.id, {
+            status: "processing",
+            progress: 95,
+          })
+      );
+
+      const parsed = (() => {
+        try {
+          return JSON.parse(postRes.responseText) as {
+            error?: string;
+            document?: VaultDocument;
+          };
+        } catch {
+          return null;
+        }
+      })();
+
+      if (postRes.status < 200 || postRes.status >= 300) {
+        throw new Error(
+          parsed?.error || `Failed to upload ${item.filename} (HTTP ${postRes.status}).`
+        );
+      }
+
+      patchUploadItem(item.id, {
+        status: "done",
+        progress: 100,
+        document: parsed?.document,
+      });
       await queryClient.invalidateQueries({ queryKey: queryKeys.adminVault });
+      return true;
+    } catch (err) {
+      patchUploadItem(item.id, {
+        status: "error",
+        progress: 0,
+        error: err instanceof Error ? err.message : "Upload failed.",
+      });
+      return false;
+    }
+  };
+
+  const handleUploadFiles = async (files: FileList | File[]) => {
+    const fileList = Array.from(files || []);
+    if (fileList.length === 0) return;
+
+    const batchItems: VaultUploadItem[] = fileList.map((file, idx) => {
+      const safeName =
+        (file.name && file.name.trim()) ||
+        `media-${Date.now()}-${idx + 1}`;
+      return {
+        id: createUploadItemId(),
+        file,
+        filename: safeName,
+        fileSize: file.size,
+        mimeType: file.type || "application/octet-stream",
+        category: uploadCategory,
+        progress: 0,
+        status: "queued",
+      };
+    });
+
+    setUploadQueue((prev) => [...batchItems, ...prev.slice(0, 14)]);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+
+    announceBrandPortalStatus({
+      tone: "saving",
+      label: "Vault Upload",
+      detail: `Uploading ${batchItems.length} file${batchItems.length === 1 ? "" : "s"} to Vault...`,
+    });
+
+    let successCount = 0;
+    let failCount = 0;
+    for (const item of batchItems) {
+      const ok = await uploadSingleItem(item);
+      if (ok) successCount++;
+      else failCount++;
+    }
+
+    if (failCount === 0) {
       announceBrandPortalStatus({
         tone: "live",
         label: "Upload Complete",
-        detail: `Successfully stored ${files.length} document(s) in Vault`,
+        detail: `Stored ${successCount} file${successCount === 1 ? "" : "s"} in Vault`,
       });
-    } catch (err) {
+    } else if (successCount > 0) {
+      announceBrandPortalStatus({
+        tone: "error",
+        label: "Partial Upload",
+        detail: `${successCount} stored · ${failCount} failed`,
+      });
+    } else {
       announceBrandPortalStatus({
         tone: "error",
         label: "Upload Failed",
-        detail: err instanceof Error ? err.message : "Document upload failed",
+        detail: "Check the upload tray to retry failed files",
       });
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
+  };
+
+  const handleRetryUpload = async (id: string) => {
+    const target = uploadQueue.find((i) => i.id === id);
+    if (!target) return;
+    const ok = await uploadSingleItem(target);
+    if (ok) {
+      announceBrandPortalStatus({
+        tone: "live",
+        label: "Retry Complete",
+        detail: `Stored ${target.filename} in Vault`,
+      });
+    }
+  };
+
+  const handleDismissUploadItem = (id: string) => {
+    setUploadQueue((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleClearUploadTray = () => {
+    setUploadQueue((prev) =>
+      prev.filter(
+        (item) =>
+          item.status === "queued" ||
+          item.status === "uploading" ||
+          item.status === "processing"
+      )
+    );
   };
 
   // 3. Edit Metadata Mutation
@@ -376,12 +651,11 @@ export function VaultManager() {
             variant="secondary"
             size="sm"
             fullWidth
-            disabled={isUploading}
             onClick={() => fileInputRef.current?.click()}
             className="h-10 px-3 sm:px-4 font-mono"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>Upload Document</span>
+            <span>Upload Files</span>
           </Button>
         }
       />
@@ -696,11 +970,11 @@ export function VaultManager() {
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-(--text-primary)">
                   {isUploading
-                    ? "Encrypting & Storing Documents..."
-                    : "Drop Documents Here to Store"}
+                    ? "Uploading & Encrypting Files..."
+                    : "Drop Files Here to Store"}
                 </p>
                 <p className="text-[10.5px] text-(--text-muted) font-mono">
-                  PDF, Images, DOCX, ZIP (up to 25 MB each)
+                  Images, Videos, Audio, PDF, Docs, Archives &amp; Files (up to 50 MB each)
                 </p>
               </div>
 
@@ -792,7 +1066,6 @@ export function VaultManager() {
                   type="button"
                   variant="primary"
                   size="sm"
-                  disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
                   className="h-8 px-3 text-xs gap-1.5 font-mono"
                 >
@@ -804,7 +1077,6 @@ export function VaultManager() {
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.zip,.txt"
                   onChange={(e) =>
                     e.target.files && handleUploadFiles(e.target.files)
                   }
@@ -831,11 +1103,12 @@ export function VaultManager() {
         className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3"
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
-          {/* Mobile (< sm): Compact Pill Dropdown Filter */}
-          <div className="sm:hidden min-w-0">
+          {/* Mobile (< sm): Full-width Pill Dropdown Filter with zero gap */}
+          <div className="sm:hidden flex-1 min-w-0">
             <DropdownPopover
               portal
               align="start"
+              className="flex w-full"
               minWidth={210}
               estimatedHeight={240}
               trigger={({ isOpen, toggle }) => {
@@ -849,25 +1122,27 @@ export function VaultManager() {
                     aria-label="Filter vault documents"
                     aria-expanded={isOpen}
                     className={cn(
-                      "h-9 px-3 rounded-full border text-xs font-mono inline-flex items-center gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                      "w-full h-9 px-3.5 rounded-full border text-xs leading-none font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                       isOpen
                         ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
                         : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
                     )}
                   >
-                    <ListFilter
-                      className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="uppercase tracking-wider font-medium">
-                      {activeFilter.label}
-                    </span>
-                    <span className="text-[11px] font-mono text-(--text-accent) tabular-nums">
-                      ({activeFilter.badge ?? 0})
+                    <span className="inline-flex items-center gap-2 min-w-0 leading-none">
+                      <ListFilter
+                        className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="uppercase tracking-wider font-medium leading-none truncate">
+                        {activeFilter.label}
+                      </span>
+                      <span className="text-xs leading-none font-mono text-(--text-accent) tabular-nums shrink-0">
+                        ({activeFilter.badge ?? 0})
+                      </span>
                     </span>
                     <ChevronDown
                       className={cn(
-                        "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
+                        "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200 shrink-0",
                         isOpen && "rotate-180 text-(--text-accent)"
                       )}
                       aria-hidden="true"
@@ -1183,7 +1458,7 @@ export function VaultManager() {
                       className="flex items-start gap-3 w-full text-left min-w-0 cursor-pointer group"
                     >
                       <span className="w-9 h-9 rounded-(--radius-control) bg-(--bg-surface-2) border border-(--border-subtle) flex items-center justify-center text-(--text-accent) shrink-0 mt-0.5">
-                        {getCategoryIcon(doc.category, "w-4 h-4")}
+                        {getVaultFileKindIcon(doc, "w-4 h-4")}
                       </span>
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1381,6 +1656,14 @@ export function VaultManager() {
           onCancel={() => setDeletingDoc(null)}
         />
       )}
+      {/* Google Drive-Style Floating Upload Progress Tray */}
+      <VaultUploadTray
+        items={uploadQueue}
+        onRetry={handleRetryUpload}
+        onOpenDocument={(doc) => setPreviewDoc(doc)}
+        onDismissItem={handleDismissUploadItem}
+        onClearAll={handleClearUploadTray}
+      />
     </div>
   );
 }

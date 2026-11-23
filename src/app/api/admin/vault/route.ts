@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
+import path from "path";
 import { isAdminAuthenticated, getSessionAndDeviceContext } from "@/lib/auth";
 import {
   deleteVaultDocument,
@@ -10,6 +11,8 @@ import {
   updateVaultDocument,
 } from "@/lib/vaultDb";
 import {
+  classifyVaultFileKind,
+  createDirectSupabaseVaultUpload,
   deleteVaultFile,
   MAX_VAULT_FILE_SIZE_BYTES,
   validateVaultFileHeader,
@@ -24,6 +27,31 @@ import {
 } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+
+const VALID_CATEGORIES = new Set<VaultCategory>([
+  "academic",
+  "government",
+  "career",
+  "legal",
+  "personal",
+]);
+
+function normalizeCategory(raw: string | null | undefined): VaultCategory {
+  const c = (raw || "").trim().toLowerCase() as VaultCategory;
+  return VALID_CATEGORIES.has(c) ? c : "personal";
+}
+
+function buildCleanFilename(rawName: string | undefined, detectedExt: string): string {
+  const base = path.basename((rawName || "").trim()).replace(/[\r\n"]/g, "_");
+  if (!base || base === "." || base === "..") {
+    return `upload-${Date.now()}.${detectedExt || "bin"}`;
+  }
+  const hasExt = path.extname(base).length > 1;
+  if (!hasExt && detectedExt) {
+    return `${base}.${detectedExt}`;
+  }
+  return base;
+}
 
 export async function GET(request: Request) {
   if (!(await isAdminAuthenticated())) {
@@ -52,6 +80,35 @@ export async function GET(request: Request) {
   }
 }
 
+function inferExtensionFromMime(mimeType: string | undefined): string {
+  const clean = (mimeType || "").toLowerCase().split(";")[0].trim();
+  const map: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/avif": "avif",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/svg+xml": "svg",
+    "video/mp4": "mp4",
+    "video/quicktime": "mov",
+    "video/webm": "webm",
+    "video/x-matroska": "mkv",
+    "video/3gpp": "3gp",
+    "audio/mpeg": "mp3",
+    "audio/wav": "wav",
+    "audio/mp4": "m4a",
+    "audio/ogg": "ogg",
+    "application/pdf": "pdf",
+    "application/zip": "zip",
+    "text/plain": "txt",
+    "text/csv": "csv",
+    "application/json": "json",
+  };
+  return map[clean] || "";
+}
+
 export async function POST(request: Request) {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -59,6 +116,119 @@ export async function POST(request: Request) {
 
   const reqInfo = extractRequestNetworkInfo(request.headers);
   const ctx = await getSessionAndDeviceContext();
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+
+  // Direct-to-Supabase signed upload flow for large files (> 4 MB) bypassing Vercel 4.5 MB limit
+  if (contentType.includes("application/json")) {
+    try {
+      const body = await request.json();
+      const action = typeof body?.action === "string" ? body.action : "";
+
+      if (action === "presign") {
+        const filename = typeof body?.filename === "string" ? body.filename : "file.bin";
+        const mimeType = typeof body?.mimeType === "string" ? body.mimeType : "";
+        const fileSize = Number(body?.fileSize || 0);
+        if (!Number.isFinite(fileSize) || fileSize < 4 || fileSize > MAX_VAULT_FILE_SIZE_BYTES) {
+          return NextResponse.json(
+            { error: "File must be between 4 bytes and 50 MB." },
+            { status: 400 }
+          );
+        }
+        const ext =
+          path.extname(filename).replace(/^\./, "").toLowerCase() ||
+          inferExtensionFromMime(mimeType) ||
+          "bin";
+        if (["exe", "dll", "bat", "cmd", "com", "scr", "msi", "vbs", "vbe", "ps1", "pif", "hta", "cpl", "sys"].includes(ext)) {
+          return NextResponse.json(
+            { error: `Executable file type (.${ext}) is blocked for security.` },
+            { status: 400 }
+          );
+        }
+        const docId = crypto.randomUUID();
+        const direct = await createDirectSupabaseVaultUpload(docId, ext);
+        if (!direct) {
+          return NextResponse.json({ supported: false });
+        }
+        return NextResponse.json({
+          supported: true,
+          docId,
+          signedUrl: direct.signedUrl,
+          storageKey: direct.storageKey,
+        });
+      }
+
+      if (action === "finalize") {
+        const docId = typeof body?.docId === "string" ? body.docId.trim() : "";
+        const storageKey =
+          typeof body?.storageKey === "string" ? path.basename(body.storageKey.trim()) : "";
+        const rawFilename =
+          typeof body?.originalFilename === "string" ? body.originalFilename : "file.bin";
+        const fileSize = Number(body?.fileSize || 0);
+        const mimeType =
+          typeof body?.mimeType === "string" && body.mimeType.trim()
+            ? body.mimeType.trim()
+            : "application/octet-stream";
+        const category = normalizeCategory(body?.category);
+        const ext = path.extname(storageKey).replace(/^\./, "");
+        const originalFilename = buildCleanFilename(rawFilename, ext);
+        const rawTitle = typeof body?.title === "string" ? body.title.trim() : "";
+        const title =
+          rawTitle || originalFilename.replace(/\.[^/.]+$/, "") || "Uploaded File";
+
+        if (
+          !docId ||
+          !storageKey ||
+          !storageKey.startsWith(`${docId}.`) ||
+          !Number.isFinite(fileSize) ||
+          fileSize <= 0 ||
+          fileSize > MAX_VAULT_FILE_SIZE_BYTES
+        ) {
+          return NextResponse.json(
+            { error: "Invalid direct upload finalization payload." },
+            { status: 400 }
+          );
+        }
+
+        const newDoc: VaultDocument = {
+          id: docId,
+          title,
+          originalFilename,
+          storageKey,
+          fileSize,
+          mimeType,
+          fileType: classifyVaultFileKind(mimeType, originalFilename),
+          category,
+          tags: [],
+          uploadedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          pinned: false,
+        };
+
+        await saveVaultDocument(newDoc);
+
+        await mutateAdminSecurityStore((store) =>
+          appendSecurityAudit(store, {
+            action: "login_success",
+            actorDeviceId: ctx.currentDeviceId || null,
+            targetDeviceId: null,
+            deviceLabel: reqInfo.userAgent.slice(0, 48),
+            ipMasked: reqInfo.ipMasked,
+            outcome: "success",
+            detail: `Uploaded vault file "${title}" (${(fileSize / 1024 / 1024).toFixed(2)} MB, category: ${category}).`,
+          })
+        );
+
+        return NextResponse.json({ success: true, document: newDoc });
+      }
+
+      return NextResponse.json({ error: "Unknown vault action." }, { status: 400 });
+    } catch (err: unknown) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Failed to process direct upload." },
+        { status: 500 }
+      );
+    }
+  }
 
   try {
     const formData = await request.formData();
@@ -73,19 +243,18 @@ export async function POST(request: Request) {
 
     if (file.size > MAX_VAULT_FILE_SIZE_BYTES) {
       return NextResponse.json(
-        { error: "File exceeds the 25 MB size limit." },
+        { error: "File exceeds the 50 MB size limit." },
         { status: 400 }
       );
     }
 
     const rawTitle = (formData.get("title") as string | null)?.trim();
-    const rawCategory = (formData.get("category") as string | null)?.trim() || "personal";
+    const category = normalizeCategory(formData.get("category") as string | null);
     const rawTags = (formData.get("tags") as string | null) || "";
     const rawNotes = (formData.get("notes") as string | null)?.trim();
     const isPinned = formData.get("pinned") === "true";
 
-    const originalFilename = file.name || "document.bin";
-    const title = rawTitle || originalFilename.replace(/\.[^/.]+$/, "");
+    const rawFileName = "name" in file && typeof file.name === "string" ? file.name : "";
 
     let parsedTags: string[] = [];
     try {
@@ -104,11 +273,11 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Validate magic bytes
+    // Validate security boundaries & auto-detect exact MIME/extension (handles extensionless phone gallery photos too!)
     const headerCheck = validateVaultFileHeader(
       buffer,
       file.type || "application/octet-stream",
-      originalFilename
+      rawFileName || "upload"
     );
 
     if (!headerCheck.valid) {
@@ -117,6 +286,10 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const originalFilename = buildCleanFilename(rawFileName, headerCheck.extension);
+    const title =
+      rawTitle || originalFilename.replace(/\.[^/.]+$/, "") || "Uploaded File";
 
     const docId = crypto.randomUUID();
     const storageKey = await writeVaultFile(docId, buffer, headerCheck.extension);
@@ -128,7 +301,8 @@ export async function POST(request: Request) {
       storageKey,
       fileSize: buffer.length,
       mimeType: headerCheck.detectedMime,
-      category: (rawCategory as VaultCategory) || "personal",
+      fileType: headerCheck.fileType,
+      category,
       tags: parsedTags.slice(0, 10),
       notes: rawNotes ? rawNotes.slice(0, 1000) : undefined,
       uploadedAt: new Date().toISOString(),
@@ -141,13 +315,13 @@ export async function POST(request: Request) {
     // Audit log
     await mutateAdminSecurityStore((store) =>
       appendSecurityAudit(store, {
-        action: "login_success", // general audit
+        action: "login_success",
         actorDeviceId: ctx.currentDeviceId || null,
         targetDeviceId: null,
         deviceLabel: reqInfo.userAgent.slice(0, 48),
         ipMasked: reqInfo.ipMasked,
         outcome: "success",
-        detail: `Uploaded vault document "${title}" (${(buffer.length / 1024 / 1024).toFixed(2)} MB, category: ${rawCategory}).`,
+        detail: `Uploaded vault file "${title}" (${(buffer.length / 1024 / 1024).toFixed(2)} MB, category: ${category}).`,
       })
     );
 

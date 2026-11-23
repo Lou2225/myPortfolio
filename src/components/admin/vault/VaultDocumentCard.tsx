@@ -1,21 +1,37 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { VaultCategory, VaultDocument } from "@/types/vault";
+import type { VaultCategory, VaultDocument } from "@/types/vault";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { IconActionButton } from "@/components/ui/ActionButtons";
 import { PdfThumbnailPreview } from "@/components/common/PdfThumbnailPreview";
+import {
+  getVaultExtension,
+  getVaultFileBadge,
+  getVaultFilename,
+  getVaultFileSize,
+  isHeicOrRawImage,
+  resolveVaultFileKind,
+} from "@/lib/vaultFileUtils";
 import {
   Briefcase,
   Download,
   Edit2,
   Eye,
+  File,
   FileArchive,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
+  Film,
   GraduationCap,
+  Image as ImageIcon,
   Landmark,
   Lock,
+  Music,
   Pin,
+  Play,
   Scale,
   Trash2,
 } from "lucide-react";
@@ -62,6 +78,146 @@ export function getCategoryIcon(cat: VaultCategory, className = "w-3.5 h-3.5") {
   }
 }
 
+export function getVaultFileKindIcon(
+  doc: Pick<VaultDocument, "fileType" | "mimeType" | "originalFilename" | "originalFileName">,
+  className = "w-5 h-5"
+) {
+  const kind = resolveVaultFileKind(doc);
+  const ext = getVaultExtension(getVaultFilename(doc));
+  switch (kind) {
+    case "image":
+      return <ImageIcon className={className} aria-hidden="true" />;
+    case "video":
+      return <Film className={className} aria-hidden="true" />;
+    case "audio":
+      return <Music className={className} aria-hidden="true" />;
+    case "text":
+      return <FileCode2 className={className} aria-hidden="true" />;
+    case "pdf":
+      return <FileText className={className} aria-hidden="true" />;
+    case "document":
+      if (ext === "xlsx" || ext === "xls" || ext === "ods") {
+        return <FileSpreadsheet className={className} aria-hidden="true" />;
+      }
+      return <FileText className={className} aria-hidden="true" />;
+    case "archive":
+      return <FileArchive className={className} aria-hidden="true" />;
+    default:
+      return <File className={className} aria-hidden="true" />;
+  }
+}
+
+// Viewport-gated snippet cache (0% idle CPU off-screen, no duplicate fetches on tab switches)
+const textSnippetCache = new Map<string, string>();
+const MAX_SNIPPET_CACHE = 100;
+
+function VaultTextCardPreview({
+  fileUrl,
+  badge,
+}: {
+  fileUrl: string;
+  badge: string;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [snippet, setSnippet] = useState<string | null>(
+    () => textSnippetCache.get(fileUrl) ?? null
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (snippet !== null) return;
+    const node = hostRef.current;
+    if (!node) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const loadSnippet = async () => {
+      try {
+        const res = await fetch(fileUrl, {
+          headers: { Range: "bytes=0-600" },
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("fetch failed");
+        const raw = await res.text();
+        const cleaned = raw.replace(/\r\n/g, "\n").slice(0, 520).trim();
+        if (!cancelled) {
+          if (textSnippetCache.size >= MAX_SNIPPET_CACHE) {
+            const firstKey = textSnippetCache.keys().next().value;
+            if (firstKey) textSnippetCache.delete(firstKey);
+          }
+          textSnippetCache.set(fileUrl, cleaned || "(Empty file)");
+          setSnippet(cleaned || "(Empty file)");
+        }
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      loadSnippet();
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect();
+          loadSnippet();
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    observer.observe(node);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+      controller.abort();
+    };
+  }, [fileUrl, snippet]);
+
+  return (
+    <div
+      ref={hostRef}
+      className="relative w-full h-full bg-(--bg-surface) p-3 pt-9 overflow-hidden text-left"
+    >
+      {failed ? (
+        <div className="w-full h-full flex flex-col items-center justify-center text-center">
+          <FileCode2
+            className="w-7 h-7 text-(--text-accent) mb-1.5"
+            aria-hidden="true"
+          />
+          <span className="text-[10px] font-mono uppercase tracking-wider text-(--text-muted)">
+            {badge}
+          </span>
+        </div>
+      ) : snippet === null ? (
+        <div className="space-y-1.5 animate-pulse opacity-60">
+          <div className="h-2 w-4/5 rounded bg-(--bg-surface-2)" />
+          <div className="h-2 w-full rounded bg-(--bg-surface-2)" />
+          <div className="h-2 w-3/4 rounded bg-(--bg-surface-2)" />
+          <div className="h-2 w-5/6 rounded bg-(--bg-surface-2)" />
+          <div className="h-2 w-2/3 rounded bg-(--bg-surface-2)" />
+        </div>
+      ) : (
+        <pre className="font-mono text-[9.5px] leading-[1.45] text-(--text-secondary) whitespace-pre-wrap wrap-break-word select-none">
+          {snippet}
+        </pre>
+      )}
+
+      {/* Soft bottom fade & file type pill */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-(--bg-surface) via-(--bg-surface)/85 to-transparent" />
+      <span className="pointer-events-none absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded bg-(--bg-surface-2)/95 border border-(--border-subtle) text-[9.5px] font-mono font-semibold uppercase tracking-wider text-(--text-accent)">
+        {badge}
+      </span>
+    </div>
+  );
+}
+
 export function VaultDocumentCard({
   document,
   onPreview,
@@ -70,18 +226,18 @@ export function VaultDocumentCard({
   onDelete,
   formatBytes,
 }: VaultDocumentCardProps) {
-  const docFilename =
-    document.originalFilename ?? document.originalFileName ?? "";
-  const isPdf =
-    document.fileType === "pdf" ||
-    document.mimeType.startsWith("application/pdf") ||
-    docFilename.toLowerCase().endsWith(".pdf");
-  const isImage =
-    document.fileType === "image" || document.mimeType.startsWith("image/");
+  const [imgError, setImgError] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+
+  const docFilename = getVaultFilename(document);
+  const fileKind = resolveVaultFileKind(document);
+  const fileBadge = getVaultFileBadge(document);
+  const fileUrl = `/api/admin/vault/file/${document.id}`;
+  const isHeic = isHeicOrRawImage(docFilename, document.mimeType);
 
   return (
     <article className="group relative flex flex-col justify-between bg-(--bg-surface) border border-(--border-subtle) hover:border-(--border-strong) rounded-(--radius-card) overflow-hidden shadow-xs hover:shadow-md transition-all duration-300">
-      {/* 16:10 Thumbnail Preview Area */}
+      {/* 16:10 Live Content Preview Area */}
       <div
         onClick={() => onPreview(document)}
         role="button"
@@ -95,29 +251,51 @@ export function VaultDocumentCard({
         aria-label={`Preview ${document.title}`}
         className="relative aspect-16/10 w-full bg-(--bg-surface-2) border-b border-(--border-subtle) cursor-pointer overflow-hidden flex items-center justify-center select-none"
       >
-        {isImage ? (
+        {fileKind === "image" && !imgError ? (
           <Image
-            src={`/api/admin/vault/file/${document.id}`}
+            src={fileUrl}
             alt={document.title}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-            className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
+            className="object-cover object-center transition-transform duration-500 group-hover:scale-105"
             unoptimized
+            onError={() => setImgError(true)}
           />
-        ) : isPdf ? (
+        ) : fileKind === "pdf" ? (
           <PdfThumbnailPreview
-            pdfUrl={`/api/admin/vault/file/${document.id}`}
+            pdfUrl={fileUrl}
             alt={document.title}
             maxWidth={480}
             imgClassName="group-hover:scale-105"
           />
+        ) : fileKind === "video" && !videoError ? (
+          <div className="relative w-full h-full bg-black flex items-center justify-center">
+            <video
+              src={`${fileUrl}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+              onError={() => setVideoError(true)}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <span className="w-10 h-10 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center shadow-lg backdrop-blur-xs">
+                <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
+              </span>
+            </span>
+            <span className="pointer-events-none absolute bottom-2 right-2.5 px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[9.5px] font-mono font-semibold uppercase tracking-wider text-white">
+              {fileBadge}
+            </span>
+          </div>
+        ) : fileKind === "text" ? (
+          <VaultTextCardPreview fileUrl={fileUrl} badge={fileBadge} />
         ) : (
           <div className="flex flex-col items-center justify-center p-4 text-center">
             <span className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/25 flex items-center justify-center text-(--text-accent) mb-2 transition-transform duration-300 group-hover:scale-110">
-              <FileArchive className="w-6 h-6" aria-hidden="true" />
+              {getVaultFileKindIcon(document, "w-6 h-6")}
             </span>
-            <span className="text-[10px] font-mono uppercase tracking-wider text-(--text-muted)">
-              {document.mimeType || "Binary File"}
+            <span className="px-2 py-0.5 rounded-full bg-(--bg-surface) border border-(--border-subtle) text-[10px] font-mono font-semibold uppercase tracking-wider text-(--text-primary)">
+              {isHeic ? `${fileBadge} PHOTO` : fileBadge}
             </span>
           </div>
         )}
@@ -148,9 +326,7 @@ export function VaultDocumentCard({
       <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-(--text-muted) font-mono">
-            <span>
-              {formatBytes(document.fileSize ?? document.fileSizeBytes ?? 0)}
-            </span>
+            <span>{formatBytes(getVaultFileSize(document))}</span>
             <span>{new Date(document.uploadedAt).toLocaleDateString()}</span>
           </div>
 

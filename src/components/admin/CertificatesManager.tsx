@@ -36,6 +36,7 @@ import {
   FolderOpen,
   ListFilter,
   Plus,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -792,102 +793,208 @@ export function CertificatesManager({
                 </Collapsible>
               </div>
 
-              {/* Responsive Filter Bar matching Projects CRUD */}
+              {/* Responsive Filter Bar — full-width balanced pills on mobile & sleek bar on desktop */}
               <div
                 data-cascade
-                className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
+                className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3"
               >
-                {/* Mobile (< sm): Compact Pill Dropdown Filter avoiding clipping */}
-                <div className="sm:hidden min-w-0">
-                  <DropdownPopover
-                    portal
-                    align="start"
-                    minWidth={210}
-                    estimatedHeight={190}
-                    trigger={({ isOpen, toggle }) => {
-                      const activeFilter =
-                        filterTabs.find((t) => t.id === filterMode) ??
-                        filterTabs[0];
-                      return (
-                        <button
-                          type="button"
-                          onClick={toggle}
-                          aria-label="Filter certificate cards"
-                          aria-expanded={isOpen}
-                          className={cn(
-                            "h-9 px-3 rounded-full border text-xs font-mono inline-flex items-center gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                            isOpen
-                              ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
-                              : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
-                          )}
-                        >
-                          <ListFilter
-                            className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="uppercase tracking-wider font-medium">
-                            {activeFilter.label}
-                          </span>
-                          <span className="text-[11px] font-mono text-(--text-accent) tabular-nums">
-                            ({activeFilter.badge ?? 0})
-                          </span>
-                          <ChevronDown
+                {/* Mobile (< sm): Full-width symmetric filter pills with aligned icons, uppercase labels & zero gap */}
+                <div className="flex sm:hidden items-center gap-2 w-full min-w-0">
+                  <div className="flex-1 min-w-0">
+                    <DropdownPopover
+                      portal
+                      align="start"
+                      className="flex w-full"
+                      minWidth={190}
+                      estimatedHeight={190}
+                      trigger={({ isOpen, toggle }) => {
+                        const activeFilter =
+                          filterTabs.find((t) => t.id === filterMode) ??
+                          filterTabs[0];
+                        return (
+                          <button
+                            type="button"
+                            onClick={toggle}
+                            aria-label="Filter certificate cards"
+                            aria-expanded={isOpen}
                             className={cn(
-                              "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
-                              isOpen && "rotate-180 text-(--text-accent)"
+                              "w-full h-9 px-3 rounded-full border text-[11px] leading-none font-mono flex items-center justify-between gap-1.5 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                              isOpen
+                                ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
+                                : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
                             )}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      );
-                    }}
-                  >
-                    {({ close }) => (
-                      <div
-                        role="menu"
-                        aria-label="Filter certificate cards"
-                        className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
-                      >
-                        {filterTabs.map((tab) => {
-                          const selected = tab.id === filterMode;
-                          return (
-                            <button
-                              key={tab.id}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={selected}
-                              onClick={() => {
-                                setFilterMode(tab.id);
-                                close();
-                              }}
+                          >
+                            <span className="inline-flex items-center gap-1.5 min-w-0 leading-none">
+                              <ListFilter
+                                className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="uppercase tracking-wider font-medium leading-none truncate">
+                                {activeFilter.label}
+                              </span>
+                              <span className="text-[11px] leading-none font-mono text-(--text-accent) tabular-nums shrink-0">
+                                ({activeFilter.badge ?? 0})
+                              </span>
+                            </span>
+                            <ChevronDown
                               className={cn(
-                                "w-full px-2.5 py-2 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
-                                selected
-                                  ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
-                                  : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                                "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200 shrink-0",
+                                isOpen && "rotate-180 text-(--text-accent)"
                               )}
-                            >
-                              <span className="inline-flex items-center gap-2">
-                                <Check
-                                  className={cn(
-                                    "w-3.5 h-3.5",
-                                    selected ? "opacity-100" : "opacity-0"
-                                  )}
-                                  aria-hidden="true"
-                                />
-                                <span className="uppercase tracking-wider">
-                                  {tab.label}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      }}
+                    >
+                      {({ close }) => (
+                        <div
+                          role="menu"
+                          aria-label="Filter certificate cards"
+                          className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
+                        >
+                          {filterTabs.map((tab) => {
+                            const selected = tab.id === filterMode;
+                            return (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                onClick={() => {
+                                  setFilterMode(tab.id);
+                                  close();
+                                }}
+                                className={cn(
+                                  "w-full px-2.5 py-2 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                                  selected
+                                    ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
+                                    : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                                )}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <Check
+                                    className={cn(
+                                      "w-3.5 h-3.5",
+                                      selected ? "opacity-100" : "opacity-0"
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="uppercase tracking-wider">
+                                    {tab.label}
+                                  </span>
                                 </span>
+                                <span className="text-[11px] font-mono text-(--text-muted) tabular-nums">
+                                  {tab.badge ?? 0}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </DropdownPopover>
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <DropdownPopover
+                      portal
+                      align="end"
+                      className="flex w-full"
+                      minWidth={190}
+                      estimatedHeight={210}
+                      trigger={({ isOpen, toggle }) => {
+                        const activeCat =
+                          CATEGORY_OPTIONS.find((c) => c.id === selectedCategory) ??
+                          CATEGORY_OPTIONS[0];
+                        const mobileShortLabel =
+                          activeCat.id === "all"
+                            ? "All Types"
+                            : activeCat.id === "academic"
+                              ? "Academic"
+                              : activeCat.id === "analytics"
+                                ? "Analytics"
+                                : activeCat.label;
+                        return (
+                          <button
+                            type="button"
+                            onClick={toggle}
+                            aria-label="Filter by certificate category"
+                            aria-expanded={isOpen}
+                            className={cn(
+                              "w-full h-9 px-3 rounded-full border text-[11px] leading-none font-mono flex items-center justify-between gap-1.5 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                              isOpen
+                                ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
+                                : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
+                            )}
+                          >
+                            <span className="inline-flex items-center gap-1.5 min-w-0 leading-none">
+                              <Tag
+                                className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span className="uppercase tracking-wider font-medium leading-none truncate">
+                                {mobileShortLabel}
                               </span>
-                              <span className="text-[11px] font-mono text-(--text-muted) tabular-nums">
-                                {tab.badge ?? 0}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </DropdownPopover>
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200 shrink-0",
+                                isOpen && "rotate-180 text-(--text-accent)"
+                              )}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      }}
+                    >
+                      {({ close }) => (
+                        <div
+                          role="menu"
+                          aria-label="Select certificate category"
+                          className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
+                        >
+                          {CATEGORY_OPTIONS.map((cat) => {
+                            const isSelected = cat.id === selectedCategory;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={isSelected}
+                                onClick={() => {
+                                  setSelectedCategory(cat.id);
+                                  close();
+                                }}
+                                className={cn(
+                                  "w-full px-2.5 py-2 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                                  isSelected
+                                    ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
+                                    : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                                )}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <Check
+                                    className={cn(
+                                      "w-3.5 h-3.5",
+                                      isSelected ? "opacity-100" : "opacity-0"
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="uppercase tracking-wider">
+                                    {cat.label}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </DropdownPopover>
+                  </div>
+
+                  <span className="text-[11px] leading-none font-mono text-(--text-muted) uppercase tracking-wider shrink-0 tabular-nums">
+                    {visibleEntries.length}/{draft.length}
+                  </span>
                 </div>
 
                 {/* Tablet & Desktop (>= sm): Full Gliding Segmented Tabs */}
@@ -902,8 +1009,8 @@ export function CertificatesManager({
                   />
                 </div>
 
-                {/* Category Reusable Dropdown Popover & Count Summary */}
-                <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto">
+                {/* Desktop Category Dropdown Popover & Count Summary */}
+                <div className="hidden sm:flex items-center justify-end gap-3 shrink-0">
                   <DropdownPopover
                     portal
                     align="end"
@@ -929,7 +1036,7 @@ export function CertificatesManager({
                           <span className="text-[11px] uppercase tracking-wider font-medium text-(--text-muted) hidden md:inline">
                             Category:
                           </span>
-                          <span className="font-medium truncate max-w-32 sm:max-w-none">
+                          <span className="font-medium">
                             {activeCat.label}
                           </span>
                           <ChevronDown
@@ -988,8 +1095,8 @@ export function CertificatesManager({
                   </DropdownPopover>
 
                   <span className="text-[11px] font-mono text-(--text-muted) uppercase tracking-widest shrink-0 tabular-nums">
-                    <span className="hidden sm:inline">Showing </span>
-                    {visibleEntries.length} / {draft.length}
+                    <span className="hidden md:inline">Showing </span>
+                    {visibleEntries.length}/{draft.length}
                   </span>
                 </div>
               </div>

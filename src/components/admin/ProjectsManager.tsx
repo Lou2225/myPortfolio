@@ -770,11 +770,12 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
               data-cascade
               className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-2.5 sm:gap-3"
             >
-              {/* Mobile (< sm): Compact Pill Dropdown Filter avoiding multi-tab horizontal clipping */}
-              <div className="sm:hidden min-w-0">
+              {/* Mobile (< sm): Full-width Pill Dropdown Filter with zero awkward gap */}
+              <div className="sm:hidden flex-1 min-w-0">
                 <DropdownPopover
                   portal
                   align="start"
+                  className="flex w-full"
                   minWidth={210}
                   estimatedHeight={190}
                   trigger={({ isOpen, toggle }) => {
@@ -788,25 +789,27 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
                         aria-label="Filter project cards"
                         aria-expanded={isOpen}
                         className={cn(
-                          "h-9 px-3 rounded-full border text-xs font-mono inline-flex items-center gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                          "w-full h-9 px-3.5 rounded-full border text-xs leading-none font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                           isOpen
                             ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
                             : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
                         )}
                       >
-                        <ListFilter
-                          className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span className="uppercase tracking-wider font-medium">
-                          {activeFilter.label}
-                        </span>
-                        <span className="text-[11px] font-mono text-(--text-accent) tabular-nums">
-                          ({activeFilter.badge ?? 0})
+                        <span className="inline-flex items-center gap-2 min-w-0 leading-none">
+                          <ListFilter
+                            className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="uppercase tracking-wider font-medium leading-none truncate">
+                            {activeFilter.label}
+                          </span>
+                          <span className="text-xs leading-none font-mono text-(--text-accent) tabular-nums shrink-0">
+                            ({activeFilter.badge ?? 0})
+                          </span>
                         </span>
                         <ChevronDown
                           className={cn(
-                            "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
+                            "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200 shrink-0",
                             isOpen && "rotate-180 text-(--text-accent)"
                           )}
                           aria-hidden="true"

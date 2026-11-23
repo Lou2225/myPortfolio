@@ -1,11 +1,20 @@
 import fs from "fs/promises";
 import path from "path";
-import { VaultCategory, VaultDocument, VaultStats, VaultStore } from "@/types/vault";
 import {
+  VaultCategory,
+  VaultDocument,
+  VaultStats,
+  VaultStore,
+} from "@/types/vault";
+import {
+  buildSupabaseHeaders,
+  getStorageMode,
   resolveLocalDataDir,
   StorageReadError,
   StorageWriteError,
 } from "@/lib/storageCore";
+
+const SUPABASE_VAULT_ROW_ID = "vault_documents";
 
 function getLocalVaultStorePath(): string {
   return path.join(resolveLocalDataDir(), "vault-documents.json");
@@ -20,18 +29,91 @@ const EMPTY_VAULT_STORE: VaultStore = {
   updatedAt: new Date(0).toISOString(),
 };
 
+// In-process async write mutex so concurrent multi-file uploads never clobber each other
+let vaultWriteQueue: Promise<unknown> = Promise.resolve();
+
+function normalizeVaultStore(raw: unknown): VaultStore {
+  if (
+    raw &&
+    typeof raw === "object" &&
+    "documents" in raw &&
+    Array.isArray((raw as { documents?: unknown }).documents)
+  ) {
+    const parsed = raw as { documents: VaultDocument[]; updatedAt?: string };
+    return {
+      documents: parsed.documents,
+      updatedAt: parsed.updatedAt || new Date().toISOString(),
+    };
+  }
+  return EMPTY_VAULT_STORE;
+}
+
+async function readSupabaseVaultStore(): Promise<VaultStore | null> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+
+  const res = await fetch(
+    `${url}/rest/v1/portfolio_store?id=eq.${SUPABASE_VAULT_ROW_ID}&select=payload`,
+    {
+      headers: buildSupabaseHeaders(key),
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    }
+  );
+
+  if (!res.ok) {
+    throw new StorageReadError(
+      `Supabase vault registry read failed (HTTP ${res.status}).`
+    );
+  }
+
+  const rows = await res.json();
+  if (Array.isArray(rows) && rows.length > 0 && rows[0]?.payload) {
+    return normalizeVaultStore(rows[0].payload);
+  }
+  return EMPTY_VAULT_STORE;
+}
+
+async function writeSupabaseVaultStore(store: VaultStore): Promise<void> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new StorageWriteError("Supabase credentials not configured.");
+  }
+
+  const res = await fetch(`${url}/rest/v1/portfolio_store`, {
+    method: "POST",
+    headers: buildSupabaseHeaders(key, {
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates",
+    }),
+    body: JSON.stringify({
+      id: SUPABASE_VAULT_ROW_ID,
+      payload: store,
+      updated_at: store.updatedAt,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 180);
+    throw new StorageWriteError(
+      `Supabase vault registry write failed (HTTP ${res.status}${detail ? `: ${detail}` : ""}).`
+    );
+  }
+}
+
 export async function readVaultStore(): Promise<VaultStore> {
+  if (getStorageMode() === "supabase") {
+    const cloud = await readSupabaseVaultStore();
+    if (cloud) return cloud;
+  }
+
   const filePath = getLocalVaultStorePath();
   try {
     const raw = await fs.readFile(filePath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (parsed && Array.isArray(parsed.documents)) {
-      return {
-        documents: parsed.documents,
-        updatedAt: parsed.updatedAt || new Date().toISOString(),
-      };
-    }
-    return EMPTY_VAULT_STORE;
+    return normalizeVaultStore(JSON.parse(raw));
   } catch (err: unknown) {
     if (
       err &&
@@ -50,25 +132,36 @@ export async function readVaultStore(): Promise<VaultStore> {
 export async function mutateVaultStore(
   mutator: (store: VaultStore) => VaultStore | Promise<VaultStore>
 ): Promise<VaultStore> {
-  const dir = resolveLocalDataDir();
-  await fs.mkdir(dir, { recursive: true });
-  const storePath = getLocalVaultStorePath();
+  const run = async (): Promise<VaultStore> => {
+    const current = await readVaultStore();
+    const next = await mutator(current);
+    next.updatedAt = new Date().toISOString();
 
-  const current = await readVaultStore();
-  const next = await mutator(current);
-  next.updatedAt = new Date().toISOString();
+    if (getStorageMode() === "supabase") {
+      await writeSupabaseVaultStore(next);
+      return next;
+    }
 
-  const tempPath = `${storePath}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  try {
-    await fs.writeFile(tempPath, JSON.stringify(next, null, 2), "utf-8");
-    await fs.rename(tempPath, storePath);
-    return next;
-  } catch (err) {
-    await fs.unlink(tempPath).catch(() => undefined);
-    throw new StorageWriteError(
-      `Failed to persist vault documents registry: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
+    const dir = resolveLocalDataDir();
+    await fs.mkdir(dir, { recursive: true });
+    const storePath = getLocalVaultStorePath();
+    const tempPath = `${storePath}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+
+    try {
+      await fs.writeFile(tempPath, JSON.stringify(next, null, 2), "utf-8");
+      await fs.rename(tempPath, storePath);
+      return next;
+    } catch (err) {
+      await fs.unlink(tempPath).catch(() => undefined);
+      throw new StorageWriteError(
+        `Failed to persist vault documents registry: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  };
+
+  const task = vaultWriteQueue.then(run, run);
+  vaultWriteQueue = task.catch(() => undefined);
+  return task;
 }
 
 export async function listVaultDocuments(options?: {
@@ -101,12 +194,16 @@ export async function listVaultDocuments(options?: {
   });
 }
 
-export async function getVaultDocumentById(id: string): Promise<VaultDocument | null> {
+export async function getVaultDocumentById(
+  id: string
+): Promise<VaultDocument | null> {
   const store = await readVaultStore();
   return store.documents.find((doc) => doc.id === id) || null;
 }
 
-export async function saveVaultDocument(doc: VaultDocument): Promise<VaultDocument> {
+export async function saveVaultDocument(
+  doc: VaultDocument
+): Promise<VaultDocument> {
   await mutateVaultStore((store) => {
     const existingIdx = store.documents.findIndex((d) => d.id === doc.id);
     const documents = [...store.documents];
@@ -122,7 +219,9 @@ export async function saveVaultDocument(doc: VaultDocument): Promise<VaultDocume
 
 export async function updateVaultDocument(
   id: string,
-  updates: Partial<Omit<VaultDocument, "id" | "storageKey" | "fileSize" | "mimeType">>
+  updates: Partial<
+    Omit<VaultDocument, "id" | "storageKey" | "fileSize" | "mimeType">
+  >
 ): Promise<VaultDocument | null> {
   let updatedDoc: VaultDocument | null = null;
   await mutateVaultStore((store) => {
@@ -142,7 +241,9 @@ export async function updateVaultDocument(
   return updatedDoc;
 }
 
-export async function deleteVaultDocument(id: string): Promise<VaultDocument | null> {
+export async function deleteVaultDocument(
+  id: string
+): Promise<VaultDocument | null> {
   let deletedDoc: VaultDocument | null = null;
   await mutateVaultStore((store) => {
     const existing = store.documents.find((d) => d.id === id);

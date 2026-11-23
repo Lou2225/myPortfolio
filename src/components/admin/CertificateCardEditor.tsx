@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/ActionMenuButton";
 import { TransformedImage } from "@/components/ui/TransformedImage";
 import { PdfThumbnailPreview } from "@/components/common/PdfThumbnailPreview";
-import { StatusPill } from "@/components/ui/StatusPill";
 import { useInstantImageUrl } from "@/lib/instantImageCache";
 import { cn } from "@/lib/utils";
 import {
@@ -72,20 +71,6 @@ export function CertificateCardEditor({
   const displayThumbSrc = stagedPreviewUrl || savedThumbSrc;
   const showCardErrorState = forceTouched && errors.length > 0;
 
-  const getCategoryVariant = (cat: Certificate["category"]) => {
-    switch (cat) {
-      case "academic":
-        return "warning" as const;
-      case "analytics":
-        return "accent" as const;
-      case "fullstack":
-        return "solid" as const;
-      case "industry":
-      default:
-        return "success" as const;
-    }
-  };
-
   return (
     <article
       className={cn(
@@ -145,11 +130,9 @@ export function CertificateCardEditor({
               <span className="text-(--text-accent) font-semibold tabular-nums">
                 #{String(index + 1).padStart(2, "0")}
               </span>
-              <StatusPill
-                label={certificate.category}
-                variant={getCategoryVariant(certificate.category)}
-                size="xs"
-              />
+              <span className="text-(--text-muted) uppercase tracking-wider text-[10px]">
+                · {certificate.category}
+              </span>
               {certificate.featured && (
                 <span className="text-(--text-accent) uppercase tracking-wider text-[10px]">
                   · Featured
@@ -167,11 +150,11 @@ export function CertificateCardEditor({
               )}
             </div>
 
-            <h3 className="font-display text-lg sm:text-xl lg:text-2xl uppercase tracking-tight leading-[1.12] text-(--text-primary) group-hover:text-(--text-accent) transition-colors line-clamp-2 sm:truncate">
+            <h3 className="font-display text-base sm:text-xl lg:text-2xl uppercase tracking-tight leading-[1.12] text-(--text-primary) group-hover:text-(--text-accent) transition-colors line-clamp-2 sm:truncate">
               {certificate.title || "Untitled Credential"}
             </h3>
 
-            <p className="text-[11px] font-mono text-(--text-muted) leading-snug whitespace-normal sm:truncate">
+            <p className="text-[10.5px] sm:text-[11px] font-mono text-(--text-muted) leading-snug line-clamp-2 sm:truncate">
               {certificate.issuer || "Issuing Body"} · {certificate.issueDate || "Date"}
               {certificate.credentialId ? ` · ID: ${certificate.credentialId}` : ""}
             </p>
