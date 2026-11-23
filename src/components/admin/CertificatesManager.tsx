@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Certificate, SectionHeaders } from "@/types/portfolio";
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -9,7 +9,11 @@ import { Tabs, TabItem } from "@/components/ui/Tabs";
 import { TabPanel } from "@/components/ui/TabPanel";
 import { AdminModuleHeaderBar } from "@/components/admin/AdminModuleHeaderBar";
 import { CertificateCardEditor } from "@/components/admin/CertificateCardEditor";
-import { CertificateDetailEditor } from "@/components/admin/CertificateDetailEditor";
+import {
+  CertificateDetailEditor,
+  type CertificateDetailStep,
+  classifyCertificateErrorStep,
+} from "@/components/admin/CertificateDetailEditor";
 import { AdminSlideView } from "@/components/motion/AdminMotion";
 import { Collapsible } from "@/components/motion/Collapsible";
 import { useSmoothScroll } from "@/components/motion/SmoothScroll";
@@ -85,6 +89,7 @@ function buildSignature(
       description: c.description,
       skills: c.skills,
       fileUrl: c.fileUrl,
+      thumbnailUrl: c.thumbnailUrl || undefined,
       fileType: c.fileType,
       featured: Boolean(c.featured),
       published: c.published !== false,
@@ -128,7 +133,17 @@ export function CertificatesManager({
   const [pendingFiles, setPendingFiles] = useState<Record<string, File | null>>(
     {}
   );
+  const [pendingThumbnails, setPendingThumbnails] = useState<
+    Record<string, File | null>
+  >({});
+  const [stagedPreviews, setStagedPreviews] = useState<
+    Record<string, string | null>
+  >({});
+  const stagedPreviewsRef = useRef<Record<string, string | null>>({});
   const [selectedCertId, setSelectedCertId] = useState<string | null>(null);
+  const [activeDetailStep, setActiveDetailStep] =
+    useState<CertificateDetailStep>(0);
+  const [forceTouched, setForceTouched] = useState(false);
   const [slideDirection, setSlideDirection] = useState<"forward" | "back">(
     "forward"
   );
@@ -137,6 +152,37 @@ export function CertificatesManager({
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [saving, setSaving] = useState(false);
   const [headersExpanded, setHeadersExpanded] = useState(false);
+
+  const revokePreviewFor = (id: string) => {
+    const prevUrl = stagedPreviewsRef.current[id];
+    if (prevUrl && prevUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(prevUrl);
+    }
+    delete stagedPreviewsRef.current[id];
+  };
+
+  const revokeAllPreviews = () => {
+    for (const url of Object.values(stagedPreviewsRef.current)) {
+      if (url && url.startsWith("blob:")) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    stagedPreviewsRef.current = {};
+  };
+
+  useEffect(() => {
+    return () => {
+      revokeAllPreviews();
+    };
+  }, []);
+
+  const savedById = useMemo(() => {
+    const map: Record<string, Certificate> = {};
+    for (const item of savedBaseline) {
+      map[item.id] = item;
+    }
+    return map;
+  }, [savedBaseline]);
 
   const selectedCert = useMemo(
     () => (selectedCertId ? draft.find((c) => c.id === selectedCertId) : null),
@@ -204,8 +250,9 @@ export function CertificatesManager({
       });
   }, [draft, filterMode, selectedCategory]);
 
-  const handleOpenCert = (id: string) => {
+  const handleOpenCert = (id: string, initialStep: CertificateDetailStep = 0) => {
     setSelectedCertId(id);
+    setActiveDetailStep(initialStep);
     setSlideDirection("forward");
     scrollTo(0, { immediate: true });
     if (typeof window !== "undefined") {
@@ -226,12 +273,13 @@ export function CertificatesManager({
     const newId = `cert-${Date.now()}`;
     const newCert: Certificate = {
       id: newId,
-      title: "New Credential",
-      issuer: "Issuing Organization",
+      title: "",
+      issuer: "",
       issueDate: new Date().toISOString().slice(0, 7),
-      category: "analytics",
+      category: "academic",
       skills: [],
-      fileUrl: "/images/certificates/sample-certificate.webp",
+      fileUrl: "",
+      thumbnailUrl: undefined,
       fileType: "image",
       featured: false,
       published: true,
@@ -239,6 +287,7 @@ export function CertificatesManager({
     };
     setDraft((prev) => [newCert, ...prev]);
     setSelectedCertId(newId);
+    setActiveDetailStep(0);
     setSlideDirection("forward");
     scrollTo(0, { immediate: true });
     if (typeof window !== "undefined") {
@@ -277,6 +326,17 @@ export function CertificatesManager({
           delete next[id];
           return next;
         });
+        setPendingThumbnails((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        revokePreviewFor(id);
+        setStagedPreviews((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
         if (selectedCertId === id) {
           setSelectedCertId(null);
           setSlideDirection("back");
@@ -299,11 +359,80 @@ export function CertificatesManager({
     );
   };
 
-  const handlePendingFileChange = (id: string, file: File | null) => {
+  const handlePendingFileChange = (
+    id: string,
+    file: File | null,
+    thumbnailFile: File | null,
+    previewUrl: string | null
+  ) => {
     setPendingFiles((prev) => ({
       ...prev,
       [id]: file,
     }));
+    setPendingThumbnails((prev) => ({
+      ...prev,
+      [id]: thumbnailFile,
+    }));
+    revokePreviewFor(id);
+    if (previewUrl) {
+      stagedPreviewsRef.current[id] = previewUrl;
+    }
+    setStagedPreviews((prev) => ({
+      ...prev,
+      [id]: previewUrl,
+    }));
+  };
+
+  const handleRevertFile = (id: string) => {
+    const saved = savedById[id];
+    handlePendingFileChange(id, null, null, null);
+    if (saved) {
+      setDraft((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                fileUrl: saved.fileUrl,
+                thumbnailUrl: saved.thumbnailUrl,
+                fileType: saved.fileType,
+              }
+            : c
+        )
+      );
+    }
+  };
+
+  const handleClearFile = (id: string) => {
+    handlePendingFileChange(id, null, null, null);
+    setDraft((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              fileUrl: "",
+              thumbnailUrl: undefined,
+              fileType: "image",
+            }
+          : c
+      )
+    );
+  };
+
+  const revealFirstInvalidCert = () => {
+    setForceTouched(true);
+    const firstInvalid = draft.find(
+      (c) => (liveValidation.errorsByCert[c.id] || []).length > 0
+    );
+    if (!firstInvalid) return;
+    const certErrors = liveValidation.errorsByCert[firstInvalid.id] || [];
+    const targetStep = certErrors[0]
+      ? classifyCertificateErrorStep(certErrors[0])
+      : 0;
+    if (selectedCertId !== firstInvalid.id) {
+      handleOpenCert(firstInvalid.id, targetStep);
+    } else {
+      setActiveDetailStep(targetStep);
+    }
   };
 
   const handleDiscardDraft = () => {
@@ -319,6 +448,10 @@ export function CertificatesManager({
         setDraft(revertedCerts);
         setDraftHeaders(revertedHeaders);
         setPendingFiles({});
+        setPendingThumbnails({});
+        revokeAllPreviews();
+        setStagedPreviews({});
+        setForceTouched(false);
         if (selectedCertId && !revertedCerts.some((c) => c.id === selectedCertId)) {
           setSelectedCertId(null);
           setSlideDirection("back");
@@ -358,13 +491,24 @@ export function CertificatesManager({
       for (let i = 0; i < draft.length; i++) {
         const cert = draft[i];
         let resolvedFileUrl = cert.fileUrl.trim();
+        let resolvedThumbnailUrl = cert.thumbnailUrl?.trim() || undefined;
         const stagedFile = pendingFiles[cert.id];
+        const stagedThumb = pendingThumbnails[cert.id];
 
         if (stagedFile) {
           resolvedFileUrl = await uploadImageToAdminApi(
             stagedFile,
             "certificates"
           );
+          if (stagedThumb) {
+            resolvedThumbnailUrl = await uploadImageToAdminApi(
+              stagedThumb,
+              "certificates"
+            );
+          } else if (stagedFile.type.startsWith("image/")) {
+            // New raster image replaces any previous PDF cover thumbnail
+            resolvedThumbnailUrl = undefined;
+          }
         }
 
         const effectiveFileType =
@@ -383,6 +527,7 @@ export function CertificatesManager({
           description: cert.description?.trim() || undefined,
           skills: (cert.skills || []).map((s) => s.trim()).filter(Boolean),
           fileUrl: resolvedFileUrl,
+          thumbnailUrl: resolvedThumbnailUrl,
           fileType: effectiveFileType,
           featured: Boolean(cert.featured),
           published: cert.published !== false,
@@ -416,6 +561,10 @@ export function CertificatesManager({
       setDraftHeaders({ ...cleanedHeaders });
       setSavedSignature(buildSignature(cleanCertsBaseline, cleanedHeaders));
       setPendingFiles({});
+      setPendingThumbnails({});
+      revokeAllPreviews();
+      setStagedPreviews({});
+      setForceTouched(false);
       setConfirmState(null);
 
       announceBrandPortalStatus({
@@ -445,6 +594,7 @@ export function CertificatesManager({
         label: "Check Fields",
         detail: liveValidation.errors[0] || "Review certificate fields",
       });
+      revealFirstInvalidCert();
       return;
     }
 
@@ -469,6 +619,7 @@ export function CertificatesManager({
     validationErrorCount: hasUnsavedChanges ? liveErrorsCount : 0,
     onSave: () => formRef.current?.requestSubmit(),
     onDiscard: handleDiscardDraft,
+    onFollowIssue: revealFirstInvalidCert,
   });
 
   const filterTabs: TabItem<CertificateFilterMode>[] = [
@@ -522,17 +673,39 @@ export function CertificatesManager({
               certificate={selectedCert}
               index={selectedCertIndex}
               totalCount={draft.length}
+              activeStep={activeDetailStep}
+              onChangeStep={setActiveDetailStep}
+              forceTouched={forceTouched}
               errors={liveValidation.errorsByCert[selectedCert.id] || []}
-              isDirty={Boolean(pendingFiles[selectedCert.id])}
+              isFileDirty={
+                Boolean(pendingFiles[selectedCert.id]) ||
+                (savedById[selectedCert.id] !== undefined &&
+                  savedById[selectedCert.id].fileUrl !== selectedCert.fileUrl)
+              }
+              canRevertFile={
+                Boolean(savedById[selectedCert.id]?.fileUrl) &&
+                (Boolean(pendingFiles[selectedCert.id]) ||
+                  savedById[selectedCert.id].fileUrl !== selectedCert.fileUrl)
+              }
               pendingFile={pendingFiles[selectedCert.id] || null}
+              stagedPreviewUrl={stagedPreviews[selectedCert.id] || null}
               onBack={handleCloseCert}
+              onMoveUp={() => handleMove(selectedCertIndex, -1)}
+              onMoveDown={() => handleMove(selectedCertIndex, 1)}
               onDelete={() => handleDelete(selectedCert.id, selectedCert.title)}
               onUpdateField={(field, value) =>
                 handleUpdateField(selectedCert.id, field, value)
               }
-              onPendingFileChange={(file) =>
-                handlePendingFileChange(selectedCert.id, file)
+              onPendingFileChange={(file, thumbFile, previewUrl) =>
+                handlePendingFileChange(
+                  selectedCert.id,
+                  file,
+                  thumbFile,
+                  previewUrl
+                )
               }
+              onRevertFile={() => handleRevertFile(selectedCert.id)}
+              onClearFile={() => handleClearFile(selectedCert.id)}
             />
           ) : (
             <div className="space-y-4 sm:space-y-6">
@@ -544,16 +717,16 @@ export function CertificatesManager({
                 <button
                   type="button"
                   onClick={() => setHeadersExpanded((prev) => !prev)}
-                  className="w-full flex items-center justify-between p-4 text-left hover:bg-(--bg-surface-2) transition-colors cursor-pointer select-none"
+                  className="w-full flex items-center justify-between gap-3 p-3.5 sm:p-4 text-left hover:bg-(--bg-surface-2) transition-colors cursor-pointer select-none"
                   aria-expanded={headersExpanded}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="w-2 h-2 rounded-full bg-brand" />
-                    <div>
-                      <h3 className="text-sm font-semibold text-(--text-primary)">
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                    <span className="w-2 h-2 rounded-full bg-brand shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-xs sm:text-sm font-semibold text-(--text-primary) truncate">
                         Chapter 03 Section Headers
                       </h3>
-                      <p className="text-xs text-(--text-muted) font-mono">
+                      <p className="text-[11px] sm:text-xs text-(--text-muted) font-mono truncate">
                         {draftHeaders.certificatesEyebrow ||
                           "CH // 03 · Certified Competence"}{" "}
                         ·{" "}
@@ -564,7 +737,7 @@ export function CertificatesManager({
                   </div>
                   <ChevronDown
                     className={cn(
-                      "w-4 h-4 text-(--text-muted) transition-transform duration-300",
+                      "w-4 h-4 text-(--text-muted) transition-transform duration-300 shrink-0",
                       headersExpanded && "rotate-180 text-(--text-accent)"
                     )}
                     aria-hidden="true"
@@ -730,7 +903,7 @@ export function CertificatesManager({
                 </div>
 
                 {/* Category Reusable Dropdown Popover & Count Summary */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 w-full sm:w-auto">
                   <DropdownPopover
                     portal
                     align="end"
@@ -753,13 +926,15 @@ export function CertificatesManager({
                               : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
                           )}
                         >
-                          <span className="text-[11px] uppercase tracking-wider font-medium text-(--text-muted) hidden sm:inline">
+                          <span className="text-[11px] uppercase tracking-wider font-medium text-(--text-muted) hidden md:inline">
                             Category:
                           </span>
-                          <span className="font-medium">{activeCat.label}</span>
+                          <span className="font-medium truncate max-w-32 sm:max-w-none">
+                            {activeCat.label}
+                          </span>
                           <ChevronDown
                             className={cn(
-                              "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
+                              "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200 shrink-0",
                               isOpen && "rotate-180 text-(--text-accent)"
                             )}
                             aria-hidden="true"
@@ -812,8 +987,9 @@ export function CertificatesManager({
                     )}
                   </DropdownPopover>
 
-                  <span className="text-[11px] font-mono text-(--text-muted) uppercase tracking-widest shrink-0">
-                    Showing {visibleEntries.length} of {draft.length}
+                  <span className="text-[11px] font-mono text-(--text-muted) uppercase tracking-widest shrink-0 tabular-nums">
+                    <span className="hidden sm:inline">Showing </span>
+                    {visibleEntries.length} / {draft.length}
                   </span>
                 </div>
               </div>
@@ -837,9 +1013,11 @@ export function CertificatesManager({
                             certificate={cert}
                             index={index}
                             totalCount={draft.length}
+                            forceTouched={forceTouched}
                             errors={certErrors}
                             isDirty={isDirty}
                             pendingFile={pendingFiles[cert.id] || null}
+                            stagedPreviewUrl={stagedPreviews[cert.id] || null}
                             onEdit={() => handleOpenCert(cert.id)}
                             onMoveUp={() => handleMove(index, -1)}
                             onMoveDown={() => handleMove(index, 1)}

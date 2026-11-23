@@ -9,6 +9,7 @@ import {
   buildReorderMenuItems,
 } from "@/components/ui/ActionMenuButton";
 import { TransformedImage } from "@/components/ui/TransformedImage";
+import { PdfThumbnailPreview } from "@/components/common/PdfThumbnailPreview";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useInstantImageUrl } from "@/lib/instantImageCache";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  FileText,
+  ImageIcon,
   Star,
 } from "lucide-react";
 
@@ -24,9 +25,11 @@ export interface CertificateCardEditorProps {
   certificate: Certificate;
   index: number;
   totalCount: number;
+  forceTouched?: boolean;
   errors?: string[];
   isDirty?: boolean;
   pendingFile: File | null;
+  stagedPreviewUrl?: string | null;
   onEdit: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -43,9 +46,11 @@ export function CertificateCardEditor({
   certificate,
   index,
   totalCount,
+  forceTouched = false,
   errors = [],
   isDirty = false,
   pendingFile,
+  stagedPreviewUrl = null,
   onEdit,
   onMoveUp,
   onMoveDown,
@@ -54,10 +59,18 @@ export function CertificateCardEditor({
   onToggleFeatured,
 }: CertificateCardEditorProps) {
   const isPublished = certificate.published !== false;
-  const thumbSrc = useInstantImageUrl(certificate.thumbnailUrl || certificate.fileUrl);
+  const hasFileUrl = Boolean(certificate.fileUrl?.trim());
   const isPdf =
-    certificate.fileType === "pdf" ||
-    certificate.fileUrl.toLowerCase().endsWith(".pdf");
+    pendingFile?.type === "application/pdf" ||
+    (hasFileUrl &&
+      (certificate.fileType === "pdf" ||
+        certificate.fileUrl.toLowerCase().endsWith(".pdf")));
+  const savedImageCandidate =
+    certificate.thumbnailUrl?.trim() ||
+    (!isPdf && hasFileUrl ? certificate.fileUrl : "");
+  const savedThumbSrc = useInstantImageUrl(savedImageCandidate);
+  const displayThumbSrc = stagedPreviewUrl || savedThumbSrc;
+  const showCardErrorState = forceTouched && errors.length > 0;
 
   const getCategoryVariant = (cat: Certificate["category"]) => {
     switch (cat) {
@@ -77,7 +90,7 @@ export function CertificateCardEditor({
     <article
       className={cn(
         "bg-(--bg-surface) border rounded-(--radius-card) overflow-hidden transition-all shadow-sm hover:border-(--border-strong)",
-        errors.length > 0
+        showCardErrorState
           ? "border-brand/60"
           : isPublished
           ? "border-(--border-subtle)"
@@ -99,22 +112,30 @@ export function CertificateCardEditor({
                 : "border-(--border-strong)"
             )}
           >
-            {thumbSrc && !isPdf ? (
+            {displayThumbSrc ? (
               <TransformedImage
-                src={thumbSrc}
+                src={displayThumbSrc}
                 alt={certificate.title || "Certificate preview"}
                 defaultFit="cover"
                 className="w-full h-full"
               />
+            ) : isPdf && hasFileUrl ? (
+              <PdfThumbnailPreview
+                pdfUrl={certificate.fileUrl}
+                alt={certificate.title || "Certificate PDF preview"}
+                maxWidth={320}
+                compact
+              />
             ) : (
-              <div className="flex flex-col items-center justify-center w-full h-full text-(--text-muted) bg-brand/5">
-                <FileText className="w-5 h-5 text-(--text-accent)" aria-hidden="true" />
-              </div>
+              <ImageIcon
+                className="w-4 h-4 text-(--text-muted)"
+                aria-hidden="true"
+              />
             )}
             {pendingFile && (
               <span
                 title="File staged in draft"
-                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 shadow"
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400 shadow"
               />
             )}
           </div>
@@ -135,11 +156,11 @@ export function CertificateCardEditor({
                 </span>
               )}
               {pendingFile && (
-                <span className="text-cyan-400 uppercase tracking-wider text-[10px]">
-                  · File Staged
+                <span className="text-amber-400 uppercase tracking-wider text-[10px]">
+                  · Staged
                 </span>
               )}
-              {errors.length > 0 && (
+              {showCardErrorState && (
                 <span className="text-rose-400 uppercase tracking-wider text-[10px]">
                   · {errors.length} {errors.length === 1 ? "Issue" : "Issues"}
                 </span>

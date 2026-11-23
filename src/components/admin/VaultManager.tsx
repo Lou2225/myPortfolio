@@ -486,8 +486,8 @@ export function VaultManager() {
                 </div>
               </div>
 
-              {/* Right Stack: 4 Interactive Companion Category Rows matching AnalyticsKpiGrid */}
-              <div className="md:col-span-6 flex flex-col gap-px bg-(--border-subtle)">
+              {/* Right Stack: 2x2 Compact Grid on Mobile (< md), 4-Row Stack on md+ matching AnalyticsKpiGrid */}
+              <div className="md:col-span-6 grid grid-cols-2 md:flex md:flex-col gap-px bg-(--border-subtle)">
                 {[
                   {
                     cat: "academic" as const,
@@ -521,24 +521,26 @@ export function VaultManager() {
                       key={cat}
                       role="button"
                       tabIndex={0}
-                      onClick={() => setActiveCategory(cat)}
+                      onClick={() =>
+                        setActiveCategory(isSelected ? "all" : cat)
+                      }
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setActiveCategory(cat);
+                          setActiveCategory(isSelected ? "all" : cat);
                         }
                       }}
                       className={cn(
-                        "flex-1 text-left bg-(--bg-surface) hover:bg-(--bg-surface-2)/75 px-4 py-3 flex flex-col justify-between gap-1.5 cursor-pointer transition-colors duration-200 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand select-none relative overflow-hidden border-l-2 border-l-transparent",
+                        "flex-1 text-left bg-(--bg-surface) hover:bg-(--bg-surface-2)/75 px-3 py-2.5 sm:px-4 sm:py-3 flex flex-col justify-between gap-1.5 cursor-pointer transition-colors duration-200 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand select-none relative overflow-hidden border-l-2 border-l-transparent",
                         isSelected &&
                           "bg-(--bg-surface-2) border-l-brand"
                       )}
                     >
-                      <div className="flex items-center justify-between gap-2 text-(--text-muted) w-full">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-1.5 sm:gap-2 text-(--text-muted) w-full">
+                        <div className="flex items-center gap-1 min-w-0">
                           <span
                             className={cn(
-                              "text-[10.5px] font-mono uppercase tracking-[0.15em] truncate transition-colors",
+                              "text-[9.5px] sm:text-[10.5px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.15em] truncate transition-colors",
                               isSelected
                                 ? "text-(--text-accent) font-semibold"
                                 : "group-hover:text-(--text-primary)"
@@ -546,42 +548,46 @@ export function VaultManager() {
                           >
                             {label}
                           </span>
-                          <InfoTooltip
-                            label={label}
-                            content={`Filter and inspect all encrypted ${label.toLowerCase()} stored in your private vault.`}
-                          />
+                          <span className="hidden sm:inline-flex">
+                            <InfoTooltip
+                              label={label}
+                              content={`Filter and inspect all encrypted ${label.toLowerCase()} stored in your private vault.`}
+                            />
+                          </span>
                         </div>
                         <span className="inline-flex items-center gap-1 shrink-0">
                           <span className="text-(--text-accent)">
                             {getCategoryIcon(cat, "w-3.5 h-3.5")}
                           </span>
                           <ArrowUpRight
-                            className="w-3.5 h-3.5 text-(--text-muted) opacity-75 group-hover:opacity-100 group-hover:text-(--text-accent) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
+                            className="hidden sm:inline w-3.5 h-3.5 text-(--text-muted) opacity-75 group-hover:opacity-100 group-hover:text-(--text-accent) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
                             aria-hidden="true"
                           />
                         </span>
                       </div>
 
-                      <div className="flex items-end justify-between gap-3 w-full">
+                      <div className="flex items-end justify-between gap-2 sm:gap-3 w-full">
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-display text-2xl sm:text-3xl text-(--text-primary) leading-none">
+                          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                            <span className="font-display text-xl sm:text-3xl text-(--text-primary) leading-none">
                               <AnimatedCounter value={count} durationMs={900} />
                             </span>
-                            <span className="text-[10.5px] font-mono text-(--text-muted)">
+                            <span className="text-[10px] sm:text-[10.5px] font-mono text-(--text-muted)">
                               {count === 1 ? "file" : "files"}
                             </span>
                           </div>
-                          <span className="text-[10.5px] text-(--text-muted) block mt-1 truncate">
+                          <span className="text-[10px] sm:text-[10.5px] text-(--text-muted) block mt-0.5 sm:mt-1 truncate">
                             {hint}
                           </span>
                         </div>
 
-                        <StatusPill
-                          label={cat}
-                          variant={getCategoryVariant(cat)}
-                          size="xs"
-                        />
+                        <span className="hidden sm:inline-flex shrink-0">
+                          <StatusPill
+                            label={cat}
+                            variant={getCategoryVariant(cat)}
+                            size="xs"
+                          />
+                        </span>
                       </div>
                     </div>
                   );
@@ -643,7 +649,7 @@ export function VaultManager() {
                   )}
                 >
                   <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
-                  <span>Reset</span>
+                  <span className="hidden min-[380px]:inline">Reset</span>
                 </Button>
 
                 <Tooltip content="Sync live vault contents" side="bottom">
@@ -808,9 +814,9 @@ export function VaultManager() {
             </div>
 
             {/* Operations & Reports Footer matching AnalyticsCommandCard */}
-            <div className="pt-2.5 border-t border-(--border-subtle) flex items-center justify-between text-[10.5px] font-mono text-(--text-muted)">
+            <div className="pt-2.5 border-t border-(--border-subtle) flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] sm:text-[10.5px] font-mono text-(--text-muted)">
               <span className="inline-flex items-center gap-1.5 text-emerald-400">
-                <ShieldCheck className="w-3.5 h-3.5" />
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 Cipher: AES-256-GCM
               </span>
               <span>Capacity: 500 MB Encrypted</span>
@@ -819,150 +825,125 @@ export function VaultManager() {
         </div>
       </div>
 
-      {/* Row 2: Responsive Filter & Search Toolbar matching Projects & Certificates CRUD */}
+      {/* Row 2: Responsive Filter & Search Toolbar (Zero Mobile Cramping, Unified Desktop Row) */}
       <div
         data-cascade
-        className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
+        className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3"
       >
-        {/* Mobile (< sm): Compact Pill Dropdown Filter */}
-        <div className="sm:hidden min-w-0">
-          <DropdownPopover
-            portal
-            align="start"
-            minWidth={210}
-            estimatedHeight={240}
-            trigger={({ isOpen, toggle }) => {
-              const activeFilter =
-                filterTabs.find((t) => t.id === activeCategory) ??
-                filterTabs[0];
-              return (
-                <button
-                  type="button"
-                  onClick={toggle}
-                  aria-label="Filter vault documents"
-                  aria-expanded={isOpen}
-                  className={cn(
-                    "h-9 px-3 rounded-full border text-xs font-mono inline-flex items-center gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
-                    isOpen
-                      ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
-                      : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
-                  )}
-                >
-                  <ListFilter
-                    className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="uppercase tracking-wider font-medium">
-                    {activeFilter.label}
-                  </span>
-                  <span className="text-[11px] font-mono text-(--text-accent) tabular-nums">
-                    ({activeFilter.badge ?? 0})
-                  </span>
-                  <ChevronDown
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          {/* Mobile (< sm): Compact Pill Dropdown Filter */}
+          <div className="sm:hidden min-w-0">
+            <DropdownPopover
+              portal
+              align="start"
+              minWidth={210}
+              estimatedHeight={240}
+              trigger={({ isOpen, toggle }) => {
+                const activeFilter =
+                  filterTabs.find((t) => t.id === activeCategory) ??
+                  filterTabs[0];
+                return (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-label="Filter vault documents"
+                    aria-expanded={isOpen}
                     className={cn(
-                      "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
-                      isOpen && "rotate-180 text-(--text-accent)"
+                      "h-9 px-3 rounded-full border text-xs font-mono inline-flex items-center gap-2 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                      isOpen
+                        ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
+                        : "border-(--border-strong) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
                     )}
-                    aria-hidden="true"
-                  />
-                </button>
-              );
-            }}
-          >
-            {({ close }) => (
-              <div
-                role="menu"
-                aria-label="Filter vault documents"
-                className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
-              >
-                {filterTabs.map((tab) => {
-                  const selected = tab.id === activeCategory;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={selected}
-                      onClick={() => {
-                        setActiveCategory(tab.id);
-                        close();
-                      }}
+                  >
+                    <ListFilter
+                      className="w-3.5 h-3.5 text-(--text-accent) shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="uppercase tracking-wider font-medium">
+                      {activeFilter.label}
+                    </span>
+                    <span className="text-[11px] font-mono text-(--text-accent) tabular-nums">
+                      ({activeFilter.badge ?? 0})
+                    </span>
+                    <ChevronDown
                       className={cn(
-                        "w-full px-2.5 py-2 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
-                        selected
-                          ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
-                          : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                        "w-3.5 h-3.5 text-(--text-muted) transition-transform duration-200",
+                        isOpen && "rotate-180 text-(--text-accent)"
                       )}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Check
-                          className={cn(
-                            "w-3.5 h-3.5",
-                            selected ? "opacity-100" : "opacity-0"
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className="uppercase tracking-wider">
-                          {tab.label}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              }}
+            >
+              {({ close }) => (
+                <div
+                  role="menu"
+                  aria-label="Filter vault documents"
+                  className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
+                >
+                  {filterTabs.map((tab) => {
+                    const selected = tab.id === activeCategory;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => {
+                          setActiveCategory(tab.id);
+                          close();
+                        }}
+                        className={cn(
+                          "w-full px-2.5 py-2 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                          selected
+                            ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
+                            : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                        )}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Check
+                            className={cn(
+                              "w-3.5 h-3.5",
+                              selected ? "opacity-100" : "opacity-0"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="uppercase tracking-wider">
+                            {tab.label}
+                          </span>
                         </span>
-                      </span>
-                      <span className="text-[11px] font-mono text-(--text-muted) tabular-nums">
-                        {tab.badge ?? 0}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </DropdownPopover>
-        </div>
-
-        {/* Tablet & Desktop (>= sm): Reusable Segmented Tabs */}
-        <div className="hidden sm:block">
-          <Tabs
-            items={filterTabs}
-            value={activeCategory}
-            onChange={setActiveCategory}
-            ariaLabel="Filter vault documents"
-            size="sm"
-            variant="accent"
-          />
-        </div>
-
-        {/* Search, Sort & View Mode */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Search Input */}
-          <div className="relative w-36 sm:w-48">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-(--text-muted)" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search vault..."
-              className="w-full h-8.5 pl-8 pr-7 text-xs bg-(--bg-surface-2) border border-(--border-subtle) rounded-(--radius-control) text-(--text-primary) focus:border-brand focus:outline-none placeholder:text-(--text-muted) font-mono"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-(--text-muted) hover:text-(--text-primary) cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
+                        <span className="text-[11px] font-mono text-(--text-muted) tabular-nums">
+                          {tab.badge ?? 0}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </DropdownPopover>
           </div>
 
-          {/* Sort Dropdown using DropdownPopover */}
-          <DropdownPopover
-            portal
-            align="end"
-            minWidth={170}
-            estimatedHeight={160}
-            trigger={({ isOpen, toggle }) => {
-              const currentSort =
-                SORT_OPTIONS.find((s) => s.id === sortBy) ?? SORT_OPTIONS[0];
-              return (
+          {/* Tablet & Desktop (>= sm): Reusable Segmented Tabs */}
+          <div className="hidden sm:block min-w-0 overflow-x-auto">
+            <Tabs
+              items={filterTabs}
+              value={activeCategory}
+              onChange={setActiveCategory}
+              ariaLabel="Filter vault documents"
+              size="sm"
+              variant="accent"
+            />
+          </div>
+
+          {/* Mobile/Tablet Sort & View Controls inline with Filter Row (< lg) */}
+          <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+            <DropdownPopover
+              portal
+              align="end"
+              minWidth={170}
+              estimatedHeight={160}
+              trigger={({ isOpen, toggle }) => (
                 <button
                   type="button"
                   onClick={toggle}
@@ -976,7 +957,6 @@ export function VaultManager() {
                   )}
                 >
                   <ArrowUpDown className="w-3 h-3 text-(--text-muted)" />
-                  <span className="hidden md:inline">{currentSort.label}</span>
                   <ChevronDown
                     className={cn(
                       "w-3 h-3 text-(--text-muted) transition-transform duration-200",
@@ -985,62 +965,167 @@ export function VaultManager() {
                     aria-hidden="true"
                   />
                 </button>
-              );
-            }}
-          >
-            {({ close }) => (
-              <div
-                role="menu"
-                aria-label="Sort documents"
-                className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
-              >
-                {SORT_OPTIONS.map((opt) => {
-                  const isSelected = opt.id === sortBy;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={isSelected}
-                      onClick={() => {
-                        setSortBy(opt.id);
-                        close();
-                      }}
-                      className={cn(
-                        "w-full px-2.5 py-1.5 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
-                        isSelected
-                          ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
-                          : "text-(--text-primary) hover:bg-(--bg-surface-2)"
-                      )}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && (
-                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </DropdownPopover>
+              )}
+            >
+              {({ close }) => (
+                <div
+                  role="menu"
+                  aria-label="Sort documents"
+                  className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const isSelected = opt.id === sortBy;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          setSortBy(opt.id);
+                          close();
+                        }}
+                        className={cn(
+                          "w-full px-2.5 py-1.5 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                          isSelected
+                            ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
+                            : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                        )}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </DropdownPopover>
 
-          {/* Reusable ViewToggle Component */}
-          <ViewToggle
-            value={viewMode}
-            onChange={setViewMode}
-            options={VIEW_MODE_OPTIONS}
-            ariaLabel="Toggle vault view mode"
-            size="sm"
-          />
+            <ViewToggle
+              value={viewMode}
+              onChange={setViewMode}
+              options={VIEW_MODE_OPTIONS}
+              ariaLabel="Toggle vault view mode"
+              size="sm"
+            />
+          </div>
+        </div>
+
+        {/* Search Input (full-width on mobile/tablet, compact inline on desktop) + Desktop Sort/View */}
+        <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+          <div className="relative flex-1 lg:w-48 lg:flex-initial">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-(--text-muted)" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search vault documents..."
+              aria-label="Search vault documents"
+              className="w-full h-9 lg:h-8.5 pl-8 pr-7 text-xs bg-(--bg-surface-2) border border-(--border-subtle) rounded-(--radius-control) text-(--text-primary) focus:border-brand focus:outline-none placeholder:text-(--text-muted) font-mono"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-(--text-muted) hover:text-(--text-primary) cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          {/* Desktop Sort Dropdown & ViewToggle (>= lg) */}
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            <DropdownPopover
+              portal
+              align="end"
+              minWidth={170}
+              estimatedHeight={160}
+              trigger={({ isOpen, toggle }) => {
+                const currentSort =
+                  SORT_OPTIONS.find((s) => s.id === sortBy) ?? SORT_OPTIONS[0];
+                return (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    aria-label="Sort documents"
+                    aria-expanded={isOpen}
+                    className={cn(
+                      "h-8.5 px-2.5 rounded-(--radius-control) border text-xs font-mono inline-flex items-center gap-1.5 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand",
+                      isOpen
+                        ? "border-brand bg-(--bg-badge-highlight) text-(--text-primary)"
+                        : "border-(--border-subtle) bg-(--bg-surface-2) text-(--text-primary) hover:border-brand/60"
+                    )}
+                  >
+                    <ArrowUpDown className="w-3 h-3 text-(--text-muted)" />
+                    <span>{currentSort.label}</span>
+                    <ChevronDown
+                      className={cn(
+                        "w-3 h-3 text-(--text-muted) transition-transform duration-200",
+                        isOpen && "rotate-180 text-(--text-accent)"
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                );
+              }}
+            >
+              {({ close }) => (
+                <div
+                  role="menu"
+                  aria-label="Sort documents"
+                  className="p-1.5 space-y-0.5 bg-(--bg-surface-elevated)"
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const isSelected = opt.id === sortBy;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        onClick={() => {
+                          setSortBy(opt.id);
+                          close();
+                        }}
+                        className={cn(
+                          "w-full px-2.5 py-1.5 rounded-(--radius-control) text-xs font-mono flex items-center justify-between gap-2 transition-colors cursor-pointer",
+                          isSelected
+                            ? "bg-(--bg-badge-highlight) text-(--text-accent) font-semibold"
+                            : "text-(--text-primary) hover:bg-(--bg-surface-2)"
+                        )}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </DropdownPopover>
+
+            <ViewToggle
+              value={viewMode}
+              onChange={setViewMode}
+              options={VIEW_MODE_OPTIONS}
+              ariaLabel="Toggle vault view mode"
+              size="sm"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Row 3: Documents View: Grid vs Table with TabPanel */}
+      {/* Row 3: Documents View: Grid vs Responsive List/Table with TabPanel */}
       <TabPanel activeKey={activeCategory}>
         {filteredDocuments.length === 0 ? (
           <div
             data-cascade
-            className="p-12 sm:p-16 text-center border border-dashed border-(--border-subtle) rounded-(--radius-card) bg-(--bg-surface)/40 flex flex-col items-center justify-center gap-3"
+            className="p-10 sm:p-16 text-center border border-dashed border-(--border-subtle) rounded-(--radius-card) bg-(--bg-surface)/40 flex flex-col items-center justify-center gap-3"
           >
             <FolderOpen
               className="w-10 h-10 sm:w-12 sm:h-12 text-(--text-muted) opacity-50"
@@ -1066,7 +1151,7 @@ export function VaultManager() {
             </Button>
           </div>
         ) : viewMode === "grid" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
             {filteredDocuments.map((doc) => (
               <div key={doc.id} data-cascade data-vault-doc-id={doc.id}>
                 <VaultDocumentCard
@@ -1081,101 +1166,181 @@ export function VaultManager() {
             ))}
           </div>
         ) : (
-          /* Sleek Table List View matching CMS design system */
-          <div
-            data-cascade
-            className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) overflow-x-auto shadow-xs"
-          >
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-(--border-subtle) bg-(--bg-surface-2) text-(--text-muted) font-mono uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4 font-semibold">Title & Filename</th>
-                  <th className="py-3 px-4 font-semibold">Category</th>
-                  <th className="py-3 px-4 font-semibold">Size</th>
-                  <th className="py-3 px-4 font-semibold">Uploaded</th>
-                  <th className="py-3 px-4 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-(--border-subtle)">
-                {filteredDocuments.map((doc) => {
-                  const docFilename =
-                    doc.originalFilename ?? doc.originalFileName ?? "";
-                  return (
-                    <tr
-                      key={doc.id}
-                      className="hover:bg-(--bg-surface-2)/60 transition-colors group"
+          <div data-cascade>
+            {/* Mobile (< md): Stacked Zero-Overflow List Cards matching Projects/Certificates CRUD */}
+            <div className="md:hidden space-y-3">
+              {filteredDocuments.map((doc) => {
+                const docFilename =
+                  doc.originalFilename ?? doc.originalFileName ?? "";
+                return (
+                  <article
+                    key={doc.id}
+                    className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3.5 space-y-3 shadow-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc(doc)}
+                      className="flex items-start gap-3 w-full text-left min-w-0 cursor-pointer group"
                     >
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
+                      <span className="w-9 h-9 rounded-(--radius-control) bg-(--bg-surface-2) border border-(--border-subtle) flex items-center justify-center text-(--text-accent) shrink-0 mt-0.5">
+                        {getCategoryIcon(doc.category, "w-4 h-4")}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusPill
+                            label={doc.category}
+                            variant={getCategoryVariant(doc.category)}
+                            size="xs"
+                          />
                           {doc.pinned && (
-                            <span className="p-1 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">
-                              <Pin className="w-3 h-3 text-amber-400 fill-current" />
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/35 text-[9.5px] font-mono uppercase">
+                              <Pin className="w-2.5 h-2.5 fill-current" />
+                              Pinned
                             </span>
                           )}
-                          <div>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDoc(doc)}
-                              className="font-semibold text-(--text-primary) hover:text-(--text-accent) text-left truncate max-w-xs block cursor-pointer transition-colors"
-                            >
-                              {doc.title}
-                            </button>
-                            <span className="text-[11px] font-mono text-(--text-muted) truncate block">
-                              {docFilename}
-                            </span>
-                          </div>
                         </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <StatusPill
-                          label={doc.category}
-                          variant={getCategoryVariant(doc.category)}
-                          size="xs"
+                        <h4 className="text-sm font-semibold text-(--text-primary) group-hover:text-(--text-accent) transition-colors line-clamp-2 leading-snug">
+                          {doc.title}
+                        </h4>
+                        <p className="text-[11px] font-mono text-(--text-muted) truncate">
+                          {formatBytes(doc.fileSize ?? doc.fileSizeBytes ?? 0)}{" "}
+                          · {new Date(doc.uploadedAt).toLocaleDateString()}
+                          {docFilename ? ` · ${docFilename}` : ""}
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="pt-2.5 border-t border-(--border-subtle)/60 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <IconActionButton
+                          label="Preview"
+                          size="compact"
+                          onClick={() => setPreviewDoc(doc)}
+                          icon={<Eye className="w-3.5 h-3.5" />}
                         />
-                      </td>
-                      <td className="py-3 px-4 font-mono text-(--text-muted) text-[11px]">
-                        {formatBytes(doc.fileSize ?? doc.fileSizeBytes ?? 0)}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-(--text-muted) text-[11px]">
-                        {new Date(doc.uploadedAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <IconActionButton
-                            label="Preview"
-                            size="compact"
-                            onClick={() => setPreviewDoc(doc)}
-                            icon={<Eye className="w-3.5 h-3.5" />}
+                        <IconActionButton
+                          label="Edit Info"
+                          size="compact"
+                          onClick={() => setEditingDoc(doc)}
+                          icon={<Edit2 className="w-3.5 h-3.5" />}
+                        />
+                        <a
+                          href={`/api/admin/vault/file/${doc.id}?download=true`}
+                          download={docFilename || "document"}
+                          className="h-8.5 w-8.5 rounded-full inline-flex items-center justify-center bg-(--bg-surface-2) hover:bg-(--bg-badge-highlight) border border-(--border-strong) hover:border-brand text-(--text-muted) hover:text-(--text-accent) transition-all duration-200 cursor-pointer"
+                          title="Download Document"
+                          aria-label="Download Document"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+
+                      <IconActionButton
+                        label="Delete"
+                        size="compact"
+                        intent="danger"
+                        onClick={() => setDeletingDoc(doc)}
+                        icon={<Trash2 className="w-3.5 h-3.5" />}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop (>= md): Sleek Table List View */}
+            <div className="hidden md:block bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) overflow-x-auto shadow-xs">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-(--border-subtle) bg-(--bg-surface-2) text-(--text-muted) font-mono uppercase tracking-wider text-[11px]">
+                    <th className="py-3 px-4 font-semibold">Title &amp; Filename</th>
+                    <th className="py-3 px-4 font-semibold">Category</th>
+                    <th className="py-3 px-4 font-semibold">Size</th>
+                    <th className="py-3 px-4 font-semibold">Uploaded</th>
+                    <th className="py-3 px-4 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-(--border-subtle)">
+                  {filteredDocuments.map((doc) => {
+                    const docFilename =
+                      doc.originalFilename ?? doc.originalFileName ?? "";
+                    return (
+                      <tr
+                        key={doc.id}
+                        className="hover:bg-(--bg-surface-2)/60 transition-colors group"
+                      >
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            {doc.pinned && (
+                              <span className="p-1 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 shrink-0">
+                                <Pin className="w-3 h-3 text-amber-400 fill-current" />
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDoc(doc)}
+                                className="font-semibold text-(--text-primary) hover:text-(--text-accent) text-left truncate max-w-xs block cursor-pointer transition-colors"
+                              >
+                                {doc.title}
+                              </button>
+                              <span className="text-[11px] font-mono text-(--text-muted) truncate max-w-xs block">
+                                {docFilename}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusPill
+                            label={doc.category}
+                            variant={getCategoryVariant(doc.category)}
+                            size="xs"
                           />
-                          <IconActionButton
-                            label="Edit Info"
-                            size="compact"
-                            onClick={() => setEditingDoc(doc)}
-                            icon={<Edit2 className="w-3.5 h-3.5" />}
-                          />
-                          <a
-                            href={`/api/admin/vault/file/${doc.id}?download=true`}
-                            download={docFilename || "document"}
-                            className="h-8.5 w-8.5 rounded-full inline-flex items-center justify-center bg-(--bg-surface-2) hover:bg-(--bg-badge-highlight) border border-(--border-strong) hover:border-brand text-(--text-muted) hover:text-(--text-accent) transition-all duration-200 cursor-pointer"
-                            title="Download Document"
-                            aria-label="Download Document"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </a>
-                          <IconActionButton
-                            label="Delete"
-                            size="compact"
-                            intent="danger"
-                            onClick={() => setDeletingDoc(doc)}
-                            icon={<Trash2 className="w-3.5 h-3.5" />}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-(--text-muted) text-[11px] whitespace-nowrap">
+                          {formatBytes(doc.fileSize ?? doc.fileSizeBytes ?? 0)}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-(--text-muted) text-[11px] whitespace-nowrap">
+                          {new Date(doc.uploadedAt).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <IconActionButton
+                              label="Preview"
+                              size="compact"
+                              onClick={() => setPreviewDoc(doc)}
+                              icon={<Eye className="w-3.5 h-3.5" />}
+                            />
+                            <IconActionButton
+                              label="Edit Info"
+                              size="compact"
+                              onClick={() => setEditingDoc(doc)}
+                              icon={<Edit2 className="w-3.5 h-3.5" />}
+                            />
+                            <a
+                              href={`/api/admin/vault/file/${doc.id}?download=true`}
+                              download={docFilename || "document"}
+                              className="h-8.5 w-8.5 rounded-full inline-flex items-center justify-center bg-(--bg-surface-2) hover:bg-(--bg-badge-highlight) border border-(--border-strong) hover:border-brand text-(--text-muted) hover:text-(--text-accent) transition-all duration-200 cursor-pointer"
+                              title="Download Document"
+                              aria-label="Download Document"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                            <IconActionButton
+                              label="Delete"
+                              size="compact"
+                              intent="danger"
+                              onClick={() => setDeletingDoc(doc)}
+                              icon={<Trash2 className="w-3.5 h-3.5" />}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </TabPanel>

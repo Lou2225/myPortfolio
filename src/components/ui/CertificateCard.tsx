@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/Typography";
 import {
   Calendar,
-  FileText,
+  ImageIcon,
 } from "lucide-react";
+import { PdfThumbnailPreview } from "@/components/common/PdfThumbnailPreview";
 import { cn } from "@/lib/utils";
 
 export interface CertificateCardProps {
@@ -26,11 +27,15 @@ export function CertificateCard({
   onInspect,
   className,
 }: CertificateCardProps) {
+  const hasFileUrl = Boolean(certificate.fileUrl?.trim());
   const isPdf =
-    certificate.fileType === "pdf" ||
-    certificate.fileUrl.toLowerCase().endsWith(".pdf");
+    hasFileUrl &&
+    (certificate.fileType === "pdf" ||
+      certificate.fileUrl.toLowerCase().endsWith(".pdf"));
 
-  const previewSource = certificate.thumbnailUrl || (!isPdf ? certificate.fileUrl : null);
+  const previewSource =
+    certificate.thumbnailUrl?.trim() ||
+    (!isPdf && hasFileUrl ? certificate.fileUrl : null);
 
   const getCategoryVariant = (cat: Certificate["category"]) => {
     switch (cat) {
@@ -78,13 +83,20 @@ export function CertificateCard({
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
           />
+        ) : isPdf ? (
+          <PdfThumbnailPreview
+            pdfUrl={certificate.fileUrl}
+            alt={certificate.title}
+            maxWidth={720}
+            imgClassName="group-hover:scale-105"
+          />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-linear-to-br from-brand/5 via-(--bg-surface-2) to-brand/10">
-            <span className="w-14 h-14 rounded-2xl bg-brand/10 border border-brand/25 flex items-center justify-center text-(--text-accent) mb-3 shadow-inner">
-              <FileText className="w-7 h-7" />
+            <span className="w-12 h-12 rounded-2xl bg-(--bg-surface) border border-dashed border-(--border-strong) flex items-center justify-center text-(--text-muted) mb-2.5 shadow-inner">
+              <ImageIcon className="w-6 h-6" aria-hidden="true" />
             </span>
-            <span className="text-xs font-mono uppercase tracking-widest text-(--text-muted)">
-              {isPdf ? "PDF Document" : "Official Credential"}
+            <span className="text-[11px] font-mono uppercase tracking-widest text-(--text-muted)">
+              No Preview Uploaded
             </span>
           </div>
         )}

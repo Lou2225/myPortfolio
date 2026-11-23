@@ -14,6 +14,7 @@ export interface PdfDocumentCanvasProps {
   fullName: string;
   zoomPercent: number;
   isFullscreen: boolean;
+  fitContainerHeight?: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   onDocumentLoaded: (info: { numPages: number }) => void;
   onFirstPageRendered: () => void;
@@ -26,6 +27,8 @@ interface PdfPageSheetProps {
   pageNumber: number;
   totalPages: number;
   targetWidthPx: number;
+  maxHeightPx?: number;
+  hidePageLabel?: boolean;
   fullName: string;
   onRendered?: (pageNumber: number) => void;
 }
@@ -45,6 +48,8 @@ function PdfPageSheet({
   pageNumber,
   totalPages,
   targetWidthPx,
+  maxHeightPx,
+  hidePageLabel = false,
   fullName,
   onRendered,
 }: PdfPageSheetProps) {
@@ -92,7 +97,12 @@ function PdfPageSheet({
         const baseViewport = page.getViewport({ scale: 1 });
         if (baseViewport.width <= 0 || baseViewport.height <= 0) return;
 
-        const cssScale = targetWidthPx / baseViewport.width;
+        const widthScale = targetWidthPx / baseViewport.width;
+        const heightScale =
+          maxHeightPx && maxHeightPx > 0
+            ? maxHeightPx / baseViewport.height
+            : Number.POSITIVE_INFINITY;
+        const cssScale = Math.min(widthScale, heightScale);
         const viewport = page.getViewport({ scale: cssScale });
         const dpr = Math.min(window.devicePixelRatio || 1, 2.25);
 
@@ -147,9 +157,11 @@ function PdfPageSheet({
         canvas.height = 0;
       }
     };
-  }, [doc, pageNumber, targetWidthPx]);
+  }, [doc, pageNumber, targetWidthPx, maxHeightPx]);
 
-  const estimatedHeight = Math.round(targetWidthPx * 1.414);
+  const estimatedHeight = maxHeightPx
+    ? Math.min(Math.round(targetWidthPx * 1.414), maxHeightPx)
+    : Math.round(targetWidthPx * 1.414);
 
   return (
     <article
@@ -186,7 +198,7 @@ function PdfPageSheet({
         />
       </div>
 
-      {totalPages > 1 && (
+      {!hidePageLabel && totalPages > 1 && (
         <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-(--text-muted) select-none">
           Page {pageNumber} of {totalPages}
         </span>
@@ -206,6 +218,7 @@ export function PdfDocumentCanvas({
   fullName,
   zoomPercent,
   isFullscreen,
+  fitContainerHeight = false,
   scrollContainerRef,
   onDocumentLoaded,
   onFirstPageRendered,
@@ -215,6 +228,7 @@ export function PdfDocumentCanvas({
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [stageWidth, setStageWidth] = useState(0);
+  const [stageHeight, setStageHeight] = useState(0);
 
   const callbacksRef = useRef({
     onDocumentLoaded,
@@ -232,26 +246,33 @@ export function PdfDocumentCanvas({
     };
   }, [onDocumentLoaded, onFirstPageRendered, onActivePageChange, onLoadError]);
 
-  // Measure scrollable stage width for responsive page fit (resize + fullscreen transitions)
+  // Measure scrollable stage width/height for responsive page fit (resize + fullscreen transitions)
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!open || !el) return;
 
-    const updateWidth = (rawWidth: number) => {
-      const next = Math.floor(rawWidth);
-      if (next <= 0) return;
-      setStageWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
+    const updateSize = (rawWidth: number, rawHeight: number) => {
+      const nextW = Math.floor(rawWidth);
+      if (nextW > 0) {
+        setStageWidth((prev) => (Math.abs(prev - nextW) >= 4 ? nextW : prev));
+      }
+      const nextH = Math.floor(rawHeight);
+      if (nextH > 0) {
+        setStageHeight((prev) => (Math.abs(prev - nextH) >= 4 ? nextH : prev));
+      }
     };
 
-    const rafId = requestAnimationFrame(() => updateWidth(el.clientWidth));
+    const rafId = requestAnimationFrame(() =>
+      updateSize(el.clientWidth, el.clientHeight)
+    );
 
     if (typeof ResizeObserver === "undefined") {
       return () => cancelAnimationFrame(rafId);
     }
 
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width) updateWidth(width);
+      const rect = entries[0]?.contentRect;
+      if (rect) updateSize(rect.width, rect.height);
     });
     observer.observe(el);
 
@@ -379,24 +400,40 @@ export function PdfDocumentCanvas({
     return null;
   }
 
-  const horizontalPadding = stageWidth < 520 ? 24 : 56;
+  const horizontalPadding = fitContainerHeight
+    ? 16
+    : stageWidth < 480
+      ? 16
+      : stageWidth < 768
+        ? 32
+        : 56;
   const maxFitWidth = isFullscreen ? 1140 : 880;
   const baseFitWidth = Math.max(
-    240,
+    220,
     Math.min(
       (stageWidth > 0 ? stageWidth : 820) - horizontalPadding,
       maxFitWidth
     )
   );
   const targetWidthPx = Math.max(
-    220,
+    200,
     Math.round((baseFitWidth * zoomPercent) / 100)
   );
+  const maxHeightPx =
+    fitContainerHeight && stageHeight > 32 ? stageHeight - 16 : undefined;
 
-  const pageNumbers = Array.from({ length: numPages }, (_, idx) => idx + 1);
+  const pageNumbers = fitContainerHeight
+    ? [1]
+    : Array.from({ length: numPages }, (_, idx) => idx + 1);
 
   return (
-    <div className="w-fit min-w-full flex flex-col items-center gap-5 sm:gap-6 px-3 sm:px-7 py-4 sm:py-6">
+    <div
+      className={
+        fitContainerHeight
+          ? "w-full h-full flex items-center justify-center p-2"
+          : "w-fit min-w-full flex flex-col items-center gap-4 sm:gap-6 px-2 sm:px-7 py-3 sm:py-6"
+      }
+    >
       {pageNumbers.map((pageNumber) => (
         <PdfPageSheet
           key={`${pdfUrl}-page-${pageNumber}`}
@@ -404,6 +441,8 @@ export function PdfDocumentCanvas({
           pageNumber={pageNumber}
           totalPages={numPages}
           targetWidthPx={targetWidthPx}
+          maxHeightPx={maxHeightPx}
+          hidePageLabel={fitContainerHeight}
           fullName={fullName}
           onRendered={
             pageNumber === 1

@@ -23,6 +23,7 @@ export const UPLOAD_SUBFOLDERS = [
   "hero",
   "monogram",
   "projects",
+  "certificates",
   "resume",
   "cursors",
   "scares",
@@ -524,6 +525,11 @@ export function extractReferencedAssetPaths(db: PortfolioDatabase): Set<string> 
   addRef(db.profile.resumeUrl);
   for (const project of db.projects) {
     addRef(project.image);
+  }
+  for (const cert of db.certificates || []) {
+    addRef(cert.fileUrl);
+    addRef(cert.thumbnailUrl);
+    addRef(cert.issuerLogoUrl);
   }
   addRef(db.appearance?.customCursorDefaultUrl);
   addRef(db.appearance?.customCursorPointerUrl);

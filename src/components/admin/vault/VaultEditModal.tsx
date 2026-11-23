@@ -119,16 +119,16 @@ export function VaultEditModal({
     >
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col max-h-[85vh] bg-(--bg-surface) rounded-(--radius-card) border border-(--border-subtle) shadow-2xl overflow-hidden"
+        className="flex flex-col flex-1 min-h-0 w-full bg-(--bg-surface) overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-(--border-subtle) bg-(--bg-surface-2) shrink-0">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-brand/15 border border-brand/35 flex items-center justify-center text-(--text-accent)">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-b border-(--border-subtle) bg-(--bg-surface-2) shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-full bg-brand/15 border border-brand/35 flex items-center justify-center text-(--text-accent) shrink-0">
               <Edit2 className="w-4 h-4" />
             </span>
             <h3
               id="vault-edit-title"
-              className="font-display text-base uppercase tracking-wider text-(--text-primary)"
+              className="font-display text-sm sm:text-base uppercase tracking-wider text-(--text-primary) truncate"
             >
               Edit Document Info
             </h3>
@@ -136,14 +136,14 @@ export function VaultEditModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-surface) transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-(--text-muted) hover:text-(--text-primary) hover:bg-(--bg-surface) transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
           {errorMsg && (
             <div className="p-3 text-xs rounded-(--radius-control) bg-rose-500/12 text-rose-400 border border-rose-500/30">
               {errorMsg}
@@ -275,7 +275,7 @@ export function VaultEditModal({
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-(--border-subtle) bg-(--bg-surface-2) shrink-0">
+        <div className="flex items-center justify-end gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-t border-(--border-subtle) bg-(--bg-surface-2) shrink-0">
           <Button
             type="button"
             variant="ghost"

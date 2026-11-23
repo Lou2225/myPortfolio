@@ -5,13 +5,13 @@ import Image from "next/image";
 import { VaultCategory, VaultDocument } from "@/types/vault";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { IconActionButton } from "@/components/ui/ActionButtons";
+import { PdfThumbnailPreview } from "@/components/common/PdfThumbnailPreview";
 import {
   Briefcase,
   Download,
   Edit2,
   Eye,
   FileArchive,
-  FileText,
   GraduationCap,
   Landmark,
   Lock,
@@ -104,17 +104,20 @@ export function VaultDocumentCard({
             className="object-cover object-top transition-transform duration-500 group-hover:scale-105"
             unoptimized
           />
+        ) : isPdf ? (
+          <PdfThumbnailPreview
+            pdfUrl={`/api/admin/vault/file/${document.id}`}
+            alt={document.title}
+            maxWidth={480}
+            imgClassName="group-hover:scale-105"
+          />
         ) : (
           <div className="flex flex-col items-center justify-center p-4 text-center">
             <span className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/25 flex items-center justify-center text-(--text-accent) mb-2 transition-transform duration-300 group-hover:scale-110">
-              {isPdf ? (
-                <FileText className="w-6 h-6" />
-              ) : (
-                <FileArchive className="w-6 h-6" />
-              )}
+              <FileArchive className="w-6 h-6" aria-hidden="true" />
             </span>
             <span className="text-[10px] font-mono uppercase tracking-wider text-(--text-muted)">
-              {isPdf ? "PDF Document" : document.mimeType || "Binary File"}
+              {document.mimeType || "Binary File"}
             </span>
           </div>
         )}
@@ -133,8 +136,8 @@ export function VaultDocumentCard({
           )}
         </div>
 
-        {/* Hover Inspect Sheen Overlay */}
-        <div className="absolute inset-0 bg-(--bg-canvas)/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px]">
+        {/* Hover Inspect Sheen Overlay (desktop hover pointers only) */}
+        <div className="absolute inset-0 bg-(--bg-canvas)/50 opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px] pointer-events-none">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-(--radius-control) bg-brand text-brand-contrast font-mono text-[11px] font-semibold uppercase tracking-wider shadow-lg">
             <Eye className="w-3.5 h-3.5" /> Preview
           </span>
@@ -142,7 +145,7 @@ export function VaultDocumentCard({
       </div>
 
       {/* Details & Metadata */}
-      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-(--text-muted) font-mono">
             <span>

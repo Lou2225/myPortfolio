@@ -4,6 +4,7 @@ import {
   validateCertificatesDraft,
 } from "@/lib/validation";
 import { toPublicPortfolioPayload } from "@/lib/portfolioPublic";
+import { extractReferencedAssetPaths } from "@/lib/backups";
 import { getDefaultSeedDatabase } from "@/lib/db";
 import type { Certificate, PortfolioDatabase } from "@/types/portfolio";
 
@@ -101,5 +102,25 @@ describe("Certificates Validation & Public Showcase Pipeline", () => {
     const ids = publicPayload.certificates.map((c) => c.id);
     expect(ids).toContain("public-cert-1");
     expect(ids).not.toContain("draft-cert-secret");
+  });
+
+  it("registers certificate PDF files and generated thumbnails in orphan-media reference protection", () => {
+    const seed = getDefaultSeedDatabase();
+    const db: PortfolioDatabase = {
+      ...seed,
+      certificates: [
+        {
+          ...sampleCertificate,
+          id: "cert-pdf-with-thumb",
+          fileType: "pdf",
+          fileUrl: "/uploads/certificates/cybersecurity-123.pdf",
+          thumbnailUrl: "/uploads/certificates/cybersecurity-preview-123.webp",
+        },
+      ],
+    };
+
+    const refs = extractReferencedAssetPaths(db);
+    expect(refs.has("certificates/cybersecurity-123.pdf")).toBe(true);
+    expect(refs.has("certificates/cybersecurity-preview-123.webp")).toBe(true);
   });
 });
