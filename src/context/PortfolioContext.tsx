@@ -43,6 +43,8 @@ interface PortfolioContextValue extends PublicPortfolioData {
   trackEvent: (type: AnalyticsEvent["type"], target: string) => void;
   refreshPortfolio: () => Promise<void>;
   isFetchingPortfolio: boolean;
+  /** True once the initial live `/api/portfolio` synchronization has settled on mount. */
+  isPublicPortfolioSettled: boolean;
 }
 
 const defaultPublicData: PublicPortfolioData = {
@@ -64,6 +66,7 @@ const PortfolioContext = createContext<PortfolioContextValue>({
   trackEvent: () => {},
   refreshPortfolio: async () => {},
   isFetchingPortfolio: false,
+  isPublicPortfolioSettled: false,
 });
 
 export function usePortfolio() {
@@ -98,7 +101,13 @@ function PortfolioStateBridge({
   const [previewAppearance, setPreviewAppearance] =
     useState<AppearanceConfig | null>(null);
 
-  const { data = initialData || defaultPublicData, isFetching } = useQuery({
+  const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
+
+  const {
+    data = initialData || defaultPublicData,
+    isFetching,
+    isFetchedAfterMount,
+  } = useQuery({
     queryKey: queryKeys.publicPortfolio,
     queryFn: async (): Promise<PublicPortfolioData> => {
       const res = await fetch("/api/portfolio", { cache: "no-store" });
@@ -110,12 +119,23 @@ function PortfolioStateBridge({
       return fresh;
     },
     // Always hydrate identically to SSR `initialData` to guarantee zero React hydration mismatches;
-    // fresher localStorage snapshots reconcile safely post-mount in useEffect below.
+    // setting `initialDataUpdatedAt: 0` + `refetchOnMount: "always"` ensures the client immediately
+    // syncs live data from `/api/portfolio` inside the Preloader curtain instead of showing stale/default data.
     initialData: () => initialData || defaultPublicData,
-    initialDataUpdatedAt: () => (initialData ? Date.now() : 0),
+    initialDataUpdatedAt: 0,
+    refetchOnMount: "always",
     staleTime: 30 * 1000,
-    refetchOnWindowFocus: !pathname?.startsWith("/admin"),
+    retry: (failureCount) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        return false;
+      }
+      return failureCount < 1;
+    },
+    retryDelay: 600,
+    refetchOnWindowFocus: !isAdminRoute,
   });
+
+  const isPublicPortfolioSettled = isAdminRoute || isFetchedAfterMount;
 
   // Post-mount: reconcile with any newer sanitized localStorage snapshot (e.g. saved in /admin tab)
   useEffect(() => {
@@ -355,8 +375,16 @@ function PortfolioStateBridge({
       trackEvent,
       refreshPortfolio,
       isFetchingPortfolio: isFetching,
+      isPublicPortfolioSettled,
     }),
-    [data, activeAppearance, trackEvent, refreshPortfolio, isFetching]
+    [
+      data,
+      activeAppearance,
+      trackEvent,
+      refreshPortfolio,
+      isFetching,
+      isPublicPortfolioSettled,
+    ]
   );
 
   return (

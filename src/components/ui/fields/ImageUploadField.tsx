@@ -113,7 +113,7 @@ export function ImageUploadField({
   onUploadMeta,
   onNaturalSize,
   removeDescription = "This clears the uploaded image path from your draft. If this is your monogram logo, your portfolio and browser tab icon will fall back to your monogram initials until you Save & Publish.",
-  placeholder = "/assets/...",
+  placeholder = "",
   required = false,
   allowRelativePath = true,
   forceTouched = false,

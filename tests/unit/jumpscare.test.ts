@@ -12,6 +12,7 @@ import {
 } from "@/lib/jumpscare";
 import {
   DEFAULT_JUMPSCARE_VOLUME,
+  preloadJumpscareAudio,
   resolveJumpscareVolume,
 } from "@/lib/jumpscareAudio";
 import { appearanceConfigSchema } from "@/lib/validation";
@@ -87,5 +88,12 @@ describe("Jumpscare Easter Egg Config & Session Helpers", () => {
     expect(resolveJumpscareVolume(-0.3)).toBe(0);
     expect(resolveJumpscareVolume(undefined)).toBe(DEFAULT_JUMPSCARE_VOLUME);
     expect(resolveJumpscareVolume(Number.NaN)).toBe(DEFAULT_JUMPSCARE_VOLUME);
+  });
+
+  it("returns an awaitable promise from preloadJumpscareAudio even outside the browser", async () => {
+    await expect(
+      preloadJumpscareAudio("/uploads/audio/sting.mp3", { eagerOnset: true })
+    ).resolves.toBeUndefined();
+    await expect(preloadJumpscareAudio("")).resolves.toBeUndefined();
   });
 });

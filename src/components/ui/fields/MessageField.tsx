@@ -34,7 +34,7 @@ export function MessageField({
   value,
   onChange,
   onValidChange,
-  placeholder = "Tell me about your team, system requirements, or project timeline...",
+  placeholder = "",
   rows = 4,
   required = true,
   minLength = 10,

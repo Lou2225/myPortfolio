@@ -31,7 +31,7 @@ export function UrlField({
   value,
   onChange,
   onValidChange,
-  placeholder = "https://github.com/...",
+  placeholder = "",
   required = false,
   allowRelativePath = true,
   maxLength = 300,

@@ -209,7 +209,6 @@ export function VaultEditModal({
                       handleAddTag();
                     }
                   }}
-                  placeholder="e.g. valid-until-2028, primary-id"
                   className="flex-1 h-9 px-3 text-xs bg-(--bg-surface-2) border border-(--border-subtle) rounded-(--radius-control) text-(--text-primary) focus:border-brand focus:outline-none"
                 />
                 <Button
@@ -253,7 +252,6 @@ export function VaultEditModal({
             onChange={setNotes}
             rows={3}
             maxLength={500}
-            placeholder="e.g. Scanned official copy from University Registrar..."
           />
 
           <label className="flex items-center gap-3 p-3.5 rounded-(--radius-control) border border-(--border-subtle) bg-(--bg-surface-2) cursor-pointer select-none transition-colors hover:border-(--border-strong)">

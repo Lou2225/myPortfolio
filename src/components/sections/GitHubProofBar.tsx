@@ -1,68 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Code2, ExternalLink, FolderGit2, Star, Users } from "lucide-react";
 import type { GitHubSnapshot } from "@/lib/github";
+import { queryKeys } from "@/lib/queryClient";
 import { Button } from "@/components/ui/Button";
+
+/**
+ * Fetches live ISR-cached GitHub repository, star, and top language proof.
+ * Shared between the Preloader eager warm-up and `GitHubProofBar` so Impact
+ * renders with zero delayed pop-in when scrolling down.
+ */
+export async function fetchPublicGitHubSnapshot(): Promise<GitHubSnapshot | null> {
+  try {
+    const res = await fetch("/api/github");
+    if (!res.ok) return null;
+    const data = (await res.json()) as GitHubSnapshot;
+    return data && data.configured ? data : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Displays live ISR-cached GitHub repository, star, and top language proof
  * inside the Impact section when `GITHUB_USERNAME` or a profile GitHub handle is active.
  */
 export function GitHubProofBar() {
-  const [snapshot, setSnapshot] = useState<GitHubSnapshot | null>(null);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let started = false;
-    let observer: IntersectionObserver | null = null;
-    let timerId: number | null = null;
-
-    const loadSnapshot = () => {
-      if (cancelled || started) return;
-      started = true;
-      observer?.disconnect();
-      if (timerId !== null) window.clearTimeout(timerId);
-
-      fetch("/api/github")
-        .then((res) => (res.ok ? (res.json() as Promise<GitHubSnapshot>) : null))
-        .then((data) => {
-          if (!cancelled && data && data.configured) {
-            setSnapshot(data);
-          }
-        })
-        .catch(() => {
-          // Non-blocking enrichment; fail silently if offline
-        });
-    };
-
-    const el = sentinelRef.current;
-    if (el && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            loadSnapshot();
-          }
-        },
-        { rootMargin: "350px 0px", threshold: 0.01 }
-      );
-      observer.observe(el);
-    }
-
-    timerId = window.setTimeout(loadSnapshot, 3500);
-
-    return () => {
-      cancelled = true;
-      observer?.disconnect();
-      if (timerId !== null) window.clearTimeout(timerId);
-    };
-  }, []);
+  const { data: snapshot = null } = useQuery({
+    queryKey: queryKeys.publicGithub,
+    queryFn: fetchPublicGitHubSnapshot,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   if (!snapshot || !snapshot.configured || !snapshot.username) {
     return (
       <div
-        ref={sentinelRef}
         aria-hidden="true"
         className="h-px w-full pointer-events-none opacity-0"
       />

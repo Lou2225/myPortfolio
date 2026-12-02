@@ -373,7 +373,6 @@ export function JumpscareSettings({
               onFeedback({ type: "error", message })
             }
             removeDescription="This clears your custom jumpscare image and falls back to the built-in horror graphic."
-            placeholder="/uploads/scares/gotcha.png (or leave empty)"
             previewShape="squircle"
             previewSize="md"
             previewFit="contain"
@@ -397,11 +396,12 @@ export function JumpscareSettings({
             onChange={(jumpscareAudioUrl) => {
               setAudioError(null);
               if (jumpscareAudioUrl.trim()) {
-                preloadJumpscareAudio(jumpscareAudioUrl);
+                void preloadJumpscareAudio(jumpscareAudioUrl, {
+                  eagerOnset: true,
+                });
               }
               onUpdateDraft((prev) => ({ ...prev, jumpscareAudioUrl }));
             }}
-            placeholder="/uploads/audio/sting.mp3 (empty = Web Audio synth)"
             allowRelativePath
             maxLength={500}
             hint="Pre-decoded in RAM for instant <5ms playback. Leave empty for Web Audio synth, or upload .mp3/.wav/.ogg (max 2.5MB)."
@@ -476,7 +476,6 @@ export function JumpscareSettings({
               minLength={0}
               maxLength={80}
               showCounter={false}
-              placeholder="GOTCHA."
               onChange={(jumpscareCaption) =>
                 onUpdateDraft((prev) => ({ ...prev, jumpscareCaption }))
               }

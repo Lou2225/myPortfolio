@@ -261,7 +261,6 @@ export function MessageReplyModal({
               maxLength={160}
               forceTouched={forceTouched}
               disabled={submitting}
-              placeholder="Re: Project Inquiry"
             />
 
             <MessageField
@@ -274,7 +273,6 @@ export function MessageReplyModal({
               rows={6}
               forceTouched={forceTouched}
               disabled={submitting}
-              placeholder={`Hi ${activeMessage.name.split(" ")[0] || "there"},\n\nThanks for reaching out...`}
             />
           </div>
 

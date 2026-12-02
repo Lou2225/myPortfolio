@@ -184,19 +184,21 @@ export function Contact() {
           </BodyText>
 
           {/* Responsive Magnetic Mailto Hero Link */}
-          <div className="mt-5 sm:mt-7">
-            <a
-              href={`mailto:${profile.contact.email}`}
-              onClick={() => trackEvent("contact_click", "Direct Email Click")}
-              className="group inline-flex flex-wrap items-center gap-2 sm:gap-3 font-display text-[calc(clamp(1.0625rem,0.85rem+1.7vw,2.25rem)*var(--public-scale,1))] text-(--text-primary) hover:text-(--text-accent) transition-colors break-all sm:break-normal"
-            >
-              <Mail className="w-4 h-4 sm:w-6 sm:h-6 text-(--text-accent) shrink-0" />
-              <span className="underline underline-offset-8 decoration-(--border-strong) group-hover:decoration-(--text-accent)">
-                {profile.contact.email}
-              </span>
-              <ArrowUpRight className="w-4 h-4 sm:w-6 sm:h-6 text-(--text-accent) group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform shrink-0" />
-            </a>
-          </div>
+          {profile.contact.email && (
+            <div className="mt-5 sm:mt-7">
+              <a
+                href={`mailto:${profile.contact.email}`}
+                onClick={() => trackEvent("contact_click", "Direct Email Click")}
+                className="group inline-flex flex-wrap items-center gap-2 sm:gap-3 font-display text-[calc(clamp(1.0625rem,0.85rem+1.7vw,2.25rem)*var(--public-scale,1))] text-(--text-primary) hover:text-(--text-accent) transition-colors break-all sm:break-normal"
+              >
+                <Mail className="w-4 h-4 sm:w-6 sm:h-6 text-(--text-accent) shrink-0" />
+                <span className="underline underline-offset-8 decoration-(--border-strong) group-hover:decoration-(--text-accent)">
+                  {profile.contact.email}
+                </span>
+                <ArrowUpRight className="w-4 h-4 sm:w-6 sm:h-6 text-(--text-accent) group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform shrink-0" />
+              </a>
+            </div>
+          )}
         </ScrollReveal>
 
         {/* Form Container */}
@@ -319,7 +321,6 @@ export function Contact() {
                   <NameField
                     id="contact-name"
                     label="Your Name"
-                    placeholder="e.g. Alex Mercer"
                     value={formData.name}
                     forceTouched={submitAttempted}
                     onChange={(name) => {
@@ -331,7 +332,6 @@ export function Contact() {
                   <EmailField
                     id="contact-email"
                     label="Your Email"
-                    placeholder="e.g. alex@company.com"
                     value={formData.email}
                     forceTouched={submitAttempted}
                     onChange={(email) => {
@@ -344,7 +344,6 @@ export function Contact() {
                 <SubjectField
                   id="contact-subject"
                   label="Subject / Project Topic"
-                  placeholder="e.g. Full-Stack Engineering Role / Interview"
                   value={formData.subject}
                   forceTouched={submitAttempted}
                   onChange={(subject) => {
@@ -357,7 +356,6 @@ export function Contact() {
                   id="contact-message"
                   label="Message"
                   rows={4}
-                  placeholder="Tell me about your system, project, or opportunity (min. 10 characters)..."
                   value={formData.message}
                   forceTouched={submitAttempted}
                   onChange={(message) => {

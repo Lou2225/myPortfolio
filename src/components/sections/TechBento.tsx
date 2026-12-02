@@ -17,14 +17,30 @@ import {
 import { cn } from "@/lib/utils";
 
 const AUTO_ROTATE_INTERVAL_MS = 4500;
+const EMPTY_SKILLS: SkillCategory[] = [];
 
 export interface TechBentoProps {
-  skills: SkillCategory[];
-  sectionHeaders: SectionHeaders;
+  skills?: SkillCategory[];
+  sectionHeaders?: SectionHeaders;
 }
 
-export function TechBento({ skills, sectionHeaders }: TechBentoProps) {
-  const { appearance } = usePortfolio();
+export function TechBento({
+  skills: propSkills,
+  sectionHeaders: propSectionHeaders,
+}: TechBentoProps) {
+  const {
+    appearance,
+    skills: liveSkills,
+    sectionHeaders: liveSectionHeaders,
+  } = usePortfolio();
+  const skills = useMemo(
+    () =>
+      liveSkills && liveSkills.length > 0
+        ? liveSkills
+        : propSkills ?? EMPTY_SKILLS,
+    [liveSkills, propSkills]
+  );
+  const sectionHeaders = liveSectionHeaders ?? propSectionHeaders;
   const sectionRef = useRef<HTMLElement>(null);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -121,6 +137,10 @@ export function TechBento({ skills, sectionHeaders }: TechBentoProps) {
       stepLayer(deltaX < 0 ? 1 : -1);
     }
   };
+
+  if (totalLayers === 0) {
+    return null;
+  }
 
   return (
     <section

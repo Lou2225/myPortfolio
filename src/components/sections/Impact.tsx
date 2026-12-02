@@ -1,4 +1,7 @@
+"use client";
+
 import { Metric, SectionHeaders } from "@/types/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { GitHubProofBar } from "@/components/sections/GitHubProofBar";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { CountUpMetric } from "@/components/motion/CountUpMetric";
@@ -9,11 +12,20 @@ import {
 } from "@/components/ui/Typography";
 
 export interface ImpactProps {
-  impactMetrics: Metric[];
-  sectionHeaders: SectionHeaders;
+  impactMetrics?: Metric[];
+  sectionHeaders?: SectionHeaders;
 }
 
-export function Impact({ impactMetrics, sectionHeaders }: ImpactProps) {
+export function Impact({
+  impactMetrics: propImpactMetrics,
+  sectionHeaders: propSectionHeaders,
+}: ImpactProps) {
+  const portfolio = usePortfolio();
+  const impactMetrics =
+    portfolio.impactMetrics && portfolio.impactMetrics.length > 0
+      ? portfolio.impactMetrics
+      : propImpactMetrics ?? [];
+  const sectionHeaders = portfolio.sectionHeaders ?? propSectionHeaders;
   return (
     <section
       id="impact"

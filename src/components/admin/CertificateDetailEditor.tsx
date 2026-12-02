@@ -266,7 +266,6 @@ export function CertificateDetailEditor({
         label="Certificate Title"
         value={certificate.title}
         onChange={(val) => onUpdateField("title", val)}
-        placeholder="e.g. Google Advanced Data Analytics Professional Certificate"
         required
         minLength={3}
         maxLength={120}
@@ -315,7 +314,6 @@ export function CertificateDetailEditor({
           label="Issuing Organization"
           value={certificate.issuer}
           onChange={(val) => onUpdateField("issuer", val)}
-          placeholder="e.g. Laguna University (LU) / Coursera"
           required
           minLength={2}
           maxLength={100}
@@ -331,7 +329,6 @@ export function CertificateDetailEditor({
           validate={(val) =>
             validateProjectYear(val, `Certificate #${index + 1} Issue Date`)
           }
-          placeholder="e.g. 2026-03"
           required
           minLength={2}
           maxLength={20}
@@ -344,7 +341,6 @@ export function CertificateDetailEditor({
           label="Expiry Date"
           value={certificate.expiryDate || ""}
           onChange={(val) => onUpdateField("expiryDate", val || undefined)}
-          placeholder="Optional"
           required={false}
           maxLength={40}
           mono
@@ -360,7 +356,6 @@ export function CertificateDetailEditor({
         label="Credential ID"
         value={certificate.credentialId || ""}
         onChange={(val) => onUpdateField("credentialId", val || undefined)}
-        placeholder="e.g. LU:AA-CE-196.01.39"
         required={false}
         maxLength={80}
         mono
@@ -371,7 +366,6 @@ export function CertificateDetailEditor({
         label="Description & Key Competencies"
         value={certificate.description || ""}
         onChange={(val) => onUpdateField("description", val || undefined)}
-        placeholder="Highlights of demonstrated competencies, curriculum, and academic review outcomes..."
         required={false}
         maxLength={280}
         rows={3}

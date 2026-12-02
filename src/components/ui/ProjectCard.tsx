@@ -34,6 +34,8 @@ export function ProjectCard({
   const { trackEvent } = usePortfolio();
   const caseStudyHref = `/projects/${encodeURIComponent(project.id)}`;
   const isHorizontal = layout === "featured-horizontal";
+  const liveUrl = (project.liveUrl || "").trim();
+  const githubUrl = (project.githubUrl || "").trim();
 
   return (
     <article
@@ -158,7 +160,7 @@ export function ProjectCard({
           <div className="flex items-center gap-2 w-full">
             <Button
               href={caseStudyHref}
-              variant="secondary"
+              variant="primary"
               size="sm"
               fullWidth
               magnetic={false}
@@ -170,14 +172,14 @@ export function ProjectCard({
               className="flex-1 h-8"
             >
               <span>Case Study</span>
-              <ArrowRight className="w-3.5 h-3.5 text-(--text-accent)" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </Button>
 
-            {project.liveUrl && (
+            {liveUrl && (
               <Button
-                href={project.liveUrl}
+                href={liveUrl}
                 external
-                variant="primary"
+                variant="secondary"
                 size="sm"
                 fullWidth
                 magnetic={false}
@@ -188,13 +190,13 @@ export function ProjectCard({
                 className="flex-1 h-8"
               >
                 <span>Live Demo</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </Button>
             )}
 
-            {project.githubUrl && (
+            {githubUrl && (
               <Button
-                href={project.githubUrl}
+                href={githubUrl}
                 external
                 variant="outline"
                 size="icon"

@@ -412,6 +412,53 @@ html[data-theme="light"] .avatar-bottom-melt {
   ) !important;
 }
 
+/*
+ * Hero Portrait Alpha Shoulder & Hem Dissolve:
+ * Keeps the head, hair, face, collar, and tie 100% sharp while smoothly feathering
+ * cropped outer shoulders (left/right) and the lower torso edge into transparent alpha,
+ * so backdrop typography & starfield bleed cleanly through in both Dark & Light modes.
+ */
+.avatar-shoulder-fade {
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse 56% 70% at 50% 38%,
+      #000 0%,
+      #000 62%,
+      rgba(0, 0, 0, 0.82) 74%,
+      rgba(0, 0, 0, 0.35) 87%,
+      transparent 98%
+    ),
+    linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 76%,
+      rgba(0, 0, 0, 0.62) 90%,
+      transparent 100%
+    );
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(
+      ellipse 56% 70% at 50% 38%,
+      #000 0%,
+      #000 62%,
+      rgba(0, 0, 0, 0.82) 74%,
+      rgba(0, 0, 0, 0.35) 87%,
+      transparent 98%
+    ),
+    linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 76%,
+      rgba(0, 0, 0, 0.62) 90%,
+      transparent 100%
+    );
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+
 /* Lenis smooth scroll */
 html.lenis,
 html.lenis body {

@@ -136,10 +136,12 @@ export function Hero() {
 
         {/* Right: Status Pill, Concise Bio & Quick CTAs */}
         <div className="w-full max-w-xl md:max-w-[48%] lg:max-w-md md:text-right flex flex-col md:items-end">
-          <div className="inline-flex [@media(max-height:640px)]:hidden items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-(--bg-surface-2) border border-(--border-subtle) text-[0.625rem] sm:text-[0.6875rem] text-(--text-secondary) mb-2 self-start md:self-end max-w-full">
-            <span className="w-2 h-2 rounded-full bg-(--text-success) shrink-0" />
-            <span className="truncate">{profile.contact.status}</span>
-          </div>
+          {profile.contact.status && (
+            <div className="inline-flex [@media(max-height:640px)]:hidden items-center gap-2 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full bg-(--bg-surface-2) border border-(--border-subtle) text-[0.625rem] sm:text-[0.6875rem] text-(--text-secondary) mb-2 self-start md:self-end max-w-full">
+              <span className="w-2 h-2 rounded-full bg-(--text-success) shrink-0" />
+              <span className="truncate">{profile.contact.status}</span>
+            </div>
+          )}
 
           <BodyText
             size="sm"
@@ -211,29 +213,33 @@ export function Hero() {
         className="absolute inset-x-0 bottom-[clamp(3.25rem,8%,5rem)] z-10 flex flex-col items-center justify-center text-center pointer-events-none select-none px-(--gutter) overflow-hidden"
       >
         <div className="font-display uppercase text-[clamp(2.75rem,min(16.8vw,22svh),16.5rem)] sm:text-[clamp(4rem,min(18vw,24svh),16.5rem)] [@media(max-height:640px)]:text-[clamp(2.25rem,min(14.5vw,20svh),9.5rem)] leading-[0.82] tracking-tighter text-(--text-primary) opacity-92 whitespace-nowrap max-w-full">
-          <SplitText
-            key={profile.name}
-            text={profile.name.toUpperCase()}
-            type="lines"
-            delay={0.08}
-            triggerOnScroll={false}
-          />
+          {profile.name && (
+            <SplitText
+              key={profile.name}
+              text={profile.name.toUpperCase()}
+              type="lines"
+              delay={0.08}
+              triggerOnScroll={false}
+            />
+          )}
         </div>
-        <span className="font-display uppercase text-[clamp(3.25rem,min(19.2vw,25svh),18.5rem)] sm:text-[clamp(4.5rem,min(20.5vw,27svh),18.5rem)] [@media(max-height:640px)]:text-[clamp(2.5rem,min(16.5vw,22svh),10.5rem)] leading-[0.78] tracking-tighter text-(--text-accent) whitespace-nowrap max-w-full">
-          <SplitText
-            key={profile.lastName || "VALDELLON"}
-            text={(profile.lastName || "VALDELLON").toUpperCase()}
-            type="lines"
-            delay={0.18}
-            triggerOnScroll={false}
-          />
-        </span>
+        {profile.lastName && (
+          <span className="font-display uppercase text-[clamp(3.25rem,min(19.2vw,25svh),18.5rem)] sm:text-[clamp(4.5rem,min(20.5vw,27svh),18.5rem)] [@media(max-height:640px)]:text-[clamp(2.5rem,min(16.5vw,22svh),10.5rem)] leading-[0.78] tracking-tighter text-(--text-accent) whitespace-nowrap max-w-full">
+            <SplitText
+              key={profile.lastName}
+              text={profile.lastName.toUpperCase()}
+              type="lines"
+              delay={0.18}
+              triggerOnScroll={false}
+            />
+          </span>
+        )}
       </div>
 
       {/* LAYER 2 (Middle Cutout Portrait, z-20 — Anchored to bottom of viewport) */}
       <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-center pointer-events-none">
         <Avatar
-          imageSrc={profile.avatarUrl || "/assets/hero/avatar.webp"}
+          imageSrc={profile.avatarUrl}
           transform={profile.avatarTransform}
         />
       </div>

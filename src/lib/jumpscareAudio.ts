@@ -1,8 +1,11 @@
 import { sanitizeCursorAssetUrl } from "@/lib/inputValidation";
 
 interface AudioCacheEntry {
+  blob?: Blob;
   blobUrl?: string;
   onsetOffsetSec?: number;
+  onsetComputed?: boolean;
+  ready?: boolean;
   element?: HTMLAudioElement;
   loading?: Promise<void>;
 }
@@ -93,7 +96,7 @@ function detectAudioOnsetSeconds(buffer: AudioBuffer): number {
   const threshold = Math.min(0.08, Math.max(0.02, globalPeak * 0.08));
   const maxScanSamples = Math.min(
     Math.floor(buffer.length * 0.65),
-    Math.floor(sampleRate * 2.0)
+    Math.floor(sampleRate * 3.5)
   );
   const onsetStep = Math.max(32, Math.floor(sampleRate * 0.002));
 
@@ -125,6 +128,87 @@ async function detectOnsetOffThread(ab: ArrayBuffer): Promise<number> {
   }
 }
 
+async function waitForAudioBuffered(
+  el: HTMLAudioElement,
+  timeoutMs = 1800
+): Promise<void> {
+  if (el.readyState >= 3) return;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      el.removeEventListener("canplaythrough", finish);
+      el.removeEventListener("canplay", finish);
+      el.removeEventListener("loadeddata", finish);
+      el.removeEventListener("error", finish);
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, timeoutMs);
+    el.addEventListener("canplaythrough", finish, { once: true });
+    el.addEventListener("canplay", finish, { once: true });
+    el.addEventListener("loadeddata", finish, { once: true });
+    el.addEventListener("error", finish, { once: true });
+  });
+}
+
+async function seekElementToOnsetAndSettle(
+  el: HTMLAudioElement,
+  offsetSec: number
+): Promise<void> {
+  if (!el.paused || offsetSec <= 0) return;
+  if (el.duration && Number.isFinite(el.duration) && offsetSec >= el.duration - 0.05) {
+    return;
+  }
+  try {
+    if (Math.abs(el.currentTime - offsetSec) <= 0.015) return;
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        el.removeEventListener("seeked", finish);
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 260);
+      el.addEventListener("seeked", finish, { once: true });
+      el.currentTime = offsetSec;
+    });
+  } catch {
+    // Ignore seek restrictions before metadata ready
+  }
+}
+
+async function resolveOnsetNow(
+  cleanUrl: string,
+  entry: AudioCacheEntry,
+  blob: Blob
+): Promise<number> {
+  if (entry.onsetComputed && typeof entry.onsetOffsetSec === "number") {
+    return entry.onsetOffsetSec;
+  }
+  const cached = readCachedOnsetSec(cleanUrl);
+  if (cached !== null) {
+    entry.onsetOffsetSec = cached;
+    entry.onsetComputed = true;
+    return cached;
+  }
+  try {
+    const ab = await blob.arrayBuffer();
+    const onset = await detectOnsetOffThread(ab);
+    entry.onsetOffsetSec = onset;
+    entry.onsetComputed = true;
+    writeCachedOnsetSec(cleanUrl, onset);
+    return onset;
+  } catch {
+    entry.onsetOffsetSec = 0;
+    entry.onsetComputed = true;
+    return 0;
+  }
+}
+
 function scheduleDeferredOnsetDetection(
   cleanUrl: string,
   entry: AudioCacheEntry,
@@ -133,36 +217,19 @@ function scheduleDeferredOnsetDetection(
   const cached = readCachedOnsetSec(cleanUrl);
   if (cached !== null) {
     entry.onsetOffsetSec = cached;
+    entry.onsetComputed = true;
     if (entry.element && entry.element.paused && cached > 0) {
-      try {
-        if (entry.element.readyState >= 1) {
-          entry.element.currentTime = cached;
-        }
-      } catch {
-        // Ignore seek
-      }
+      void seekElementToOnsetAndSettle(entry.element, cached);
     }
     return;
   }
 
   const runDecode = () => {
-    void blob
-      .arrayBuffer()
-      .then((ab) => detectOnsetOffThread(ab))
-      .then((onset) => {
-        entry.onsetOffsetSec = onset;
-        writeCachedOnsetSec(cleanUrl, onset);
-        if (entry.element && entry.element.paused && onset > 0) {
-          try {
-            if (entry.element.readyState >= 1) {
-              entry.element.currentTime = onset;
-            }
-          } catch {
-            // Ignore seek
-          }
-        }
-      })
-      .catch(() => {});
+    void resolveOnsetNow(cleanUrl, entry, blob).then((onset) => {
+      if (entry.element && entry.element.paused && onset > 0) {
+        void seekElementToOnsetAndSettle(entry.element, onset);
+      }
+    });
   };
 
   if (typeof window === "undefined") return;
@@ -178,8 +245,8 @@ function scheduleDeferredOnsetDetection(
   }, 1400);
 }
 
-function attachPreloadedElement(entry: AudioCacheEntry, src: string): void {
-  if (typeof Audio === "undefined") return;
+function attachPreloadedElement(entry: AudioCacheEntry, src: string): HTMLAudioElement | undefined {
+  if (typeof Audio === "undefined") return undefined;
   const el = new Audio();
   el.preload = "auto";
   el.src = src;
@@ -198,6 +265,7 @@ function attachPreloadedElement(entry: AudioCacheEntry, src: string): void {
   el.addEventListener("loadedmetadata", preSeekToOnset, { once: true });
   el.load();
   entry.element = el;
+  return el;
 }
 
 function getOrCreateCacheEntry(cleanUrl: string): AudioCacheEntry {
@@ -233,43 +301,84 @@ export function registerInstantAudio(remoteUrl: string, file: Blob): void {
     URL.revokeObjectURL(entry.blobUrl);
   }
   const blobUrl = URL.createObjectURL(file);
+  entry.blob = file;
   entry.blobUrl = blobUrl;
-  attachPreloadedElement(entry, blobUrl);
-  scheduleDeferredOnsetDetection(cleanUrl, entry, file);
+  entry.onsetComputed = false;
+  entry.ready = false;
+  const el = attachPreloadedElement(entry, blobUrl);
+  void resolveOnsetNow(cleanUrl, entry, file).then((onset) => {
+    if (el && onset > 0) {
+      return seekElementToOnsetAndSettle(el, onset);
+    }
+  }).finally(() => {
+    entry.ready = true;
+  });
 }
 
 /**
- * Background-downloads configured jumpscare audio on page load into an in-RAM
- * Blob `HTMLAudioElement` immediately, then detects leading silence lazily off
- * the hot startup path so Preloader & hydration never stall.
+ * Downloads configured jumpscare audio into an in-RAM Blob `HTMLAudioElement`,
+ * buffers it (`canplaythrough`), trims leading silence (`eagerOnset`), and parks
+ * `currentTime` directly at the audio onset so playback fires synchronously (< 5ms)
+ * on the exact frame the jumpscare appears.
  */
-export function preloadJumpscareAudio(rawUrl?: string | null): void {
-  if (typeof window === "undefined") return;
+export function preloadJumpscareAudio(
+  rawUrl?: string | null,
+  options?: { eagerOnset?: boolean }
+): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
 
   const cleanUrl = sanitizeCursorAssetUrl(rawUrl);
-  if (!cleanUrl) return;
+  if (!cleanUrl) return Promise.resolve();
 
+  const eagerOnset = Boolean(options?.eagerOnset);
   const entry = getOrCreateCacheEntry(cleanUrl);
-  if (entry.blobUrl || entry.loading) return;
+
+  if (entry.ready && (!eagerOnset || entry.onsetComputed)) {
+    return Promise.resolve();
+  }
+  if (entry.loading) {
+    return entry.loading;
+  }
 
   const isExternalHttp = /^https?:\/\//i.test(cleanUrl);
 
-  entry.loading = fetch(cleanUrl, {
-    mode: isExternalHttp ? "cors" : "same-origin",
-    credentials: "omit",
-    cache: "force-cache",
-  })
-    .then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
+  const loadBlob = async (): Promise<Blob> => {
+    if (entry.blob) return entry.blob;
+    const res = await fetch(cleanUrl, {
+      mode: isExternalHttp ? "cors" : "same-origin",
+      credentials: "omit",
+      cache: "force-cache",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const fetchedBlob = await res.blob();
+    entry.blob = fetchedBlob;
+    return fetchedBlob;
+  };
 
+  const task = loadBlob()
+    .then(async (blob) => {
+      let el = entry.element;
       if (!entry.blobUrl && typeof URL !== "undefined") {
         const blobUrl = URL.createObjectURL(blob);
         entry.blobUrl = blobUrl;
-        attachPreloadedElement(entry, blobUrl);
+        el = attachPreloadedElement(entry, blobUrl);
       }
 
-      scheduleDeferredOnsetDetection(cleanUrl, entry, blob);
+      if (eagerOnset) {
+        const [, onset] = await Promise.all([
+          el ? waitForAudioBuffered(el, 1800) : Promise.resolve(),
+          resolveOnsetNow(cleanUrl, entry, blob),
+        ]);
+        if (el && onset > 0) {
+          await seekElementToOnsetAndSettle(el, onset);
+        }
+      } else {
+        if (el) {
+          await waitForAudioBuffered(el, 1500);
+        }
+        scheduleDeferredOnsetDetection(cleanUrl, entry, blob);
+      }
+      entry.ready = true;
     })
     .catch(() => {
       // Fallback safely to direct URL playback if CORS fetch fails
@@ -277,6 +386,9 @@ export function preloadJumpscareAudio(rawUrl?: string | null): void {
     .finally(() => {
       entry.loading = undefined;
     });
+
+  entry.loading = task;
+  return task;
 }
 
 function playProceduralStingOnRunningCtx(
@@ -446,7 +558,7 @@ export function startJumpscareAudioInstant(
 
   const entry = getOrCreateCacheEntry(cleanUrl);
   if (!entry.blobUrl && !entry.loading) {
-    preloadJumpscareAudio(cleanUrl);
+    void preloadJumpscareAudio(cleanUrl, { eagerOnset: true });
   }
 
   const src = entry.blobUrl || cleanUrl;

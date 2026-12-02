@@ -7,6 +7,7 @@ import { PublicPortfolioData } from "@/context/PortfolioContext";
 
 export const queryKeys = {
   publicPortfolio: ["portfolio", "public"] as const,
+  publicGithub: ["portfolio", "github"] as const,
   adminAuth: ["admin", "auth"] as const,
   adminPortfolio: ["admin", "portfolio"] as const,
   adminSecurity: ["admin-security-registry"] as const,

@@ -223,7 +223,7 @@ export function StoryMarqueeManager({
   const handleAddParagraph = () => {
     const key = `story-${nextKeyId}`;
     setNextKeyId((n) => n + 1);
-    setStoryBody((prev) => [...prev, "New origin narrative paragraph..."]);
+    setStoryBody((prev) => [...prev, ""]);
     setStoryIds((prev) => [...prev, key]);
   };
 
@@ -263,8 +263,8 @@ export function StoryMarqueeManager({
       ...prev,
       {
         number: nextNum,
-        title: `Engineering Pillar ${nextNum}`,
-        description: "Describe the architectural principle and impact.",
+        title: "",
+        description: "",
       },
     ]);
     setPillarIds((prev) => [...prev, key]);
@@ -524,7 +524,6 @@ export function StoryMarqueeManager({
             label="Section Eyebrow Label"
             value={storyEyebrow}
             onChange={setStoryEyebrow}
-            placeholder="e.g. CH // 01 · The Origin Story"
             required
             minLength={3}
             maxLength={80}
@@ -539,7 +538,6 @@ export function StoryMarqueeManager({
             label="Story Main Display Heading"
             value={storyHeading}
             onChange={setStoryHeading}
-            placeholder="e.g. From Curiosity to Complete Full-Stack Ownership."
             required
             minLength={6}
             maxLength={120}
@@ -583,7 +581,6 @@ export function StoryMarqueeManager({
                     prev.map((item, i) => (i === idx ? sanitized : item))
                   );
                 }}
-                placeholder="Write a concise narrative paragraph covering your technical ownership and execution..."
                 rows={4}
                 required
                 minLength={20}
@@ -667,7 +664,6 @@ export function StoryMarqueeManager({
                         )
                       );
                     }}
-                    placeholder="01"
                     required
                     minLength={2}
                     maxLength={4}
@@ -693,7 +689,6 @@ export function StoryMarqueeManager({
                         )
                       );
                     }}
-                    placeholder="e.g. 100% Full-Stack Ownership"
                     required
                     minLength={3}
                     maxLength={80}
@@ -718,7 +713,6 @@ export function StoryMarqueeManager({
                       )
                     );
                   }}
-                  placeholder="Describe how this engineering pillar drives scalability, clarity, or business outcomes..."
                   rows={3}
                   required
                   minLength={15}
@@ -764,7 +758,6 @@ export function StoryMarqueeManager({
                 index={idx}
                 totalCount={draftMarquee.length}
                 value={statement}
-                placeholder="E.G. ARCHITECT THE DATABASE"
                 minLength={3}
                 maxLength={60}
                 showCounter
@@ -805,7 +798,6 @@ export function StoryMarqueeManager({
               setNewTicker(val);
               if (tickerFeedback) setTickerFeedback(null);
             }}
-            placeholder="E.G. ZERO-LAG UI ARCHITECTURE"
             required={false}
             minLength={3}
             maxLength={60}

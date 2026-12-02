@@ -58,10 +58,12 @@ export function Footer() {
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-(--bg-surface) border border-(--border-subtle) text-[0.6875rem] text-(--text-success) font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-(--text-success) animate-pulse shrink-0" />
-              <span className="truncate">{profile.contact.status}</span>
-            </div>
+            {profile.contact.status && (
+              <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-(--bg-surface) border border-(--border-subtle) text-[0.6875rem] text-(--text-success) font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-(--text-success) animate-pulse shrink-0" />
+                <span className="truncate">{profile.contact.status}</span>
+              </div>
+            )}
           </div>
 
           {/* Right: Uniform Tactile Social & PWA Action Cards (2x2 on mobile when 4 items, 1x3 when 3 items) */}
@@ -71,51 +73,57 @@ export function Footer() {
               showInstall ? "grid-cols-2" : "grid-cols-3"
             )}
           >
-            <Magnetic strength={0.14} className="w-full sm:w-auto">
-              <a
-                href={profile.contact.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackEvent("contact_click", "Footer GitHub")}
-                className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Github className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
-                  <span>GitHub</span>
-                </span>
-                <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
-              </a>
-            </Magnetic>
+            {profile.contact.github && (
+              <Magnetic strength={0.14} className="w-full sm:w-auto">
+                <a
+                  href={profile.contact.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent("contact_click", "Footer GitHub")}
+                  className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Github className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
+                    <span>GitHub</span>
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
+                </a>
+              </Magnetic>
+            )}
 
-            <Magnetic strength={0.14} className="w-full sm:w-auto">
-              <a
-                href={profile.contact.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackEvent("contact_click", "Footer LinkedIn")}
-                className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Linkedin className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
-                  <span>LinkedIn</span>
-                </span>
-                <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
-              </a>
-            </Magnetic>
+            {profile.contact.linkedin && (
+              <Magnetic strength={0.14} className="w-full sm:w-auto">
+                <a
+                  href={profile.contact.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent("contact_click", "Footer LinkedIn")}
+                  className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Linkedin className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
+                    <span>LinkedIn</span>
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
+                </a>
+              </Magnetic>
+            )}
 
-            <Magnetic strength={0.14} className="w-full sm:w-auto">
-              <a
-                href={`mailto:${profile.contact.email}`}
-                onClick={() => trackEvent("contact_click", "Footer Email")}
-                className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
-              >
-                <span className="inline-flex items-center gap-1.5 truncate">
-                  <Mail className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
-                  <span>Email</span>
-                </span>
-                <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
-              </a>
-            </Magnetic>
+            {profile.contact.email && (
+              <Magnetic strength={0.14} className="w-full sm:w-auto">
+                <a
+                  href={`mailto:${profile.contact.email}`}
+                  onClick={() => trackEvent("contact_click", "Footer Email")}
+                  className="h-[2.375rem] px-3 sm:px-4 rounded-(--radius-control) bg-(--bg-surface) border border-(--border-subtle) hover:border-brand/50 text-[0.6875rem] font-mono uppercase tracking-[0.14em] text-(--text-secondary) hover:text-(--text-primary) flex items-center justify-between sm:justify-center gap-2 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Mail className="w-3.5 h-3.5 text-(--text-accent) shrink-0" />
+                    <span>Email</span>
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 text-(--text-muted) shrink-0" />
+                </a>
+              </Magnetic>
+            )}
 
             {showInstall && (
               <Magnetic strength={0.14} className="w-full sm:w-auto">

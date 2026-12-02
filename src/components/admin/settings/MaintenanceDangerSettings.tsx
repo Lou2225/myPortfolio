@@ -558,7 +558,7 @@ export function MaintenanceDangerSettings({
     </div>
   );
 
-  /* 3. Danger Zone (Factory Reset with Pre-Reset Snapshot & Typed Safeguard) */
+  /* 3. Danger Zone (Reset Portfolio Content with Pre-Reset Snapshot & Typed Safeguard) */
   const resetSectionNode = (
     <div
       data-cascade
@@ -566,13 +566,13 @@ export function MaintenanceDangerSettings({
     >
       <SectionHeader
         eyebrow="Danger Zone"
-        title="Factory Reset Portfolio Seed Defaults"
-        description="Restores baseline portfolio copy from src/data/* while automatically saving a Server Snapshot Vault recovery checkpoint first."
+        title="Reset Portfolio Content"
+        description="Clears published portfolio sections to a blank slate while automatically saving a Server Snapshot Vault recovery checkpoint first."
         size="sm"
         tooltip={
           <InfoTooltip
             label="Pre-reset automatic snapshot"
-            content="Before seed defaults are written, an automatic 'Pre-Reset' recovery checkpoint is saved inside Database & Backups so you can roll back anytime."
+            content="Before resetting content, an automatic 'Pre-Reset' recovery checkpoint is saved inside Database & Backups so you can roll back anytime."
           />
         }
         rightSlot={<AlertTriangle className="w-5 h-5 text-rose-500" />}
@@ -581,12 +581,12 @@ export function MaintenanceDangerSettings({
       <div className="p-3.5 sm:p-4 rounded-(--radius-control) bg-(--bg-surface-2) border border-rose-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
         <div className="space-y-1.5 min-w-0">
           <p className="text-sm font-semibold text-(--text-primary)">
-            Reset Content to Initial Seed Defaults
+            Reset Portfolio Content to Blank State
           </p>
           <p className="text-xs text-(--text-muted) leading-relaxed">
-            Overwrites{" "}
+            Clears{" "}
             <strong className="text-(--text-primary)">
-              Profile, Story, Skills, Impact, Projects &amp; Appearance
+              Profile, Story, Skills, Certificates, Impact, Projects &amp; Appearance
             </strong>
             . Preserves{" "}
             <strong className="text-(--text-primary)">
@@ -608,7 +608,7 @@ export function MaintenanceDangerSettings({
               resettingSeed ? "animate-spin" : ""
             }`}
           />
-          <span>Factory Reset to Seed Defaults</span>
+          <span>Reset Portfolio Content</span>
         </Button>
       </div>
     </div>

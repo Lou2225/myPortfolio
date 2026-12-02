@@ -184,7 +184,6 @@ export function DeviceEditModal({
               label="Device Label"
               value={name}
               onChange={(val) => setName(sanitizeDeviceLabel(val, 60))}
-              placeholder="e.g., Lou Main Workstation or Galaxy S24"
               minLength={2}
               maxLength={60}
               required

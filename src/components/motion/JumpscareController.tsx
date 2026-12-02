@@ -99,46 +99,25 @@ export function JumpscareController() {
     setActive(false);
   }, []);
 
-  // Pre-fetch audio cleanly and pre-warm scare graphic asynchronously after initial paint
+  // Eagerly pre-fetch, decode & pre-seek jumpscare audio and warm visual immediately
+  // (deduplicated with Preloader's warm-up cache so nothing downloads twice)
   useEffect(() => {
     if (!appearance.jumpscareEnabled && !isAdminRoute) return;
     ensureAudioContextUnlocked();
 
     if (appearance.jumpscareAudioUrl) {
-      preloadJumpscareAudio(appearance.jumpscareAudioUrl);
+      void preloadJumpscareAudio(appearance.jumpscareAudioUrl, {
+        eagerOnset: true,
+      });
     }
 
     const rawScareImage = appearance.jumpscareImageUrl;
     if (!rawScareImage || typeof Image === "undefined") return;
 
-    let cancelled = false;
-    const warmScareImage = () => {
-      if (cancelled) return;
-      const prewarmImg = new Image();
-      prewarmImg.decoding = "async";
-      prewarmImg.src = resolveInstantImageUrl(rawScareImage);
-    };
-
-    const winIdle = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId = 0;
-    const timerId = window.setTimeout(() => {
-      if (typeof winIdle.requestIdleCallback === "function") {
-        idleId = winIdle.requestIdleCallback(warmScareImage, { timeout: 1500 });
-      } else {
-        warmScareImage();
-      }
-    }, 1200);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timerId);
-      if (idleId && typeof winIdle.cancelIdleCallback === "function") {
-        winIdle.cancelIdleCallback(idleId);
-      }
-    };
+    const prewarmImg = new Image();
+    prewarmImg.decoding = "async";
+    prewarmImg.src = resolveInstantImageUrl(rawScareImage);
+    void prewarmImg.decode?.().catch(() => {});
   }, [
     isAdminRoute,
     appearance.jumpscareEnabled,

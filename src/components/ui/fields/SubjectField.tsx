@@ -31,7 +31,7 @@ export function SubjectField({
   value,
   onChange,
   onValidChange,
-  placeholder = "Full-Stack Role / Project Inquiry",
+  placeholder = "",
   required = true,
   minLength = 3,
   maxLength = 120,

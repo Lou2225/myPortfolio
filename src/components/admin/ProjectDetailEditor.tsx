@@ -228,7 +228,6 @@ export function ProjectDetailEditor({
           label="Category Badge"
           value={project.category}
           onChange={(category) => onUpdateField("category", category)}
-          placeholder="e.g. Full-Stack System"
           minLength={2}
           maxLength={50}
           showCounter
@@ -244,7 +243,6 @@ export function ProjectDetailEditor({
           validate={(val) =>
             validateProjectYear(val, `Project #${index + 1} Year`)
           }
-          placeholder="2026"
           minLength={2}
           maxLength={20}
           mono
@@ -259,7 +257,6 @@ export function ProjectDetailEditor({
           label="Your Role"
           value={project.role}
           onChange={(role) => onUpdateField("role", role)}
-          placeholder="e.g. Lead Full-Stack Developer"
           minLength={3}
           maxLength={90}
           showCounter
@@ -272,7 +269,6 @@ export function ProjectDetailEditor({
           label="Headline Outcome"
           value={project.outcome}
           onChange={(outcome) => onUpdateField("outcome", outcome)}
-          placeholder="e.g. Production Capstone System"
           minLength={3}
           maxLength={90}
           showCounter
@@ -285,7 +281,6 @@ export function ProjectDetailEditor({
         label="Measured Impact / Metrics Banner"
         value={project.metrics}
         onChange={(metrics) => onUpdateField("metrics", metrics)}
-        placeholder="e.g. Reduced record processing time by 65% with zero data loss."
         minLength={5}
         maxLength={140}
         showCounter
@@ -326,7 +321,6 @@ export function ProjectDetailEditor({
         <UrlField
           id={`proj-${project.id}-github`}
           label="GitHub Repository URL"
-          placeholder="https://github.com/..."
           value={project.githubUrl || ""}
           onChange={(githubUrl) => onUpdateField("githubUrl", githubUrl)}
           required={false}
@@ -337,7 +331,6 @@ export function ProjectDetailEditor({
         <UrlField
           id={`proj-${project.id}-live`}
           label="Live Demo URL (Optional)"
-          placeholder="https://..."
           value={project.liveUrl || ""}
           onChange={(liveUrl) => onUpdateField("liveUrl", liveUrl)}
           required={false}
@@ -418,7 +411,6 @@ export function ProjectDetailEditor({
                 index={techIdx}
                 totalCount={project.stack.length}
                 value={tech}
-                placeholder="e.g. PostgreSQL"
                 minLength={1}
                 maxLength={36}
                 forceTouched={forceTouched}
@@ -460,7 +452,6 @@ export function ProjectDetailEditor({
           label="Add Technology Badge"
           value={newTechValue}
           onChange={onNewTechChange}
-          placeholder="e.g. Prisma ORM, Power BI, Redis"
           required={false}
           minLength={1}
           maxLength={36}

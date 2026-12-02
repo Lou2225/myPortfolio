@@ -26,7 +26,6 @@ import {
 } from "@/lib/storageCore";
 import {
   backfillLegacyRelationalData,
-  getDefaultWelcomeMessage,
   insertAnalyticsEvents,
   insertContactMessage,
   listAnalyticsEvents,
@@ -90,13 +89,13 @@ export function getDefaultSeedDatabase(): PortfolioDatabase {
     projects: projectsData,
     impactMetrics,
     appearance: DEFAULT_APPEARANCE,
-    messages: [getDefaultWelcomeMessage()],
+    messages: [],
     analytics: [],
     updatedAt: SEED_BASELINE_UPDATED_AT,
   };
 }
 
-import { calculateAge, DEFAULT_BIRTH_DATE } from "@/lib/date";
+import { calculateAge } from "@/lib/date";
 import { sanitizeImageTransform } from "@/lib/imageTransform";
 
 function normalizeDatabase(raw: Partial<PortfolioDatabase>): PortfolioDatabase {
@@ -118,7 +117,7 @@ function normalizeDatabase(raw: Partial<PortfolioDatabase>): PortfolioDatabase {
     avatarTransform: raw.profile?.avatarTransform
       ? sanitizeImageTransform(raw.profile.avatarTransform, "squircle")
       : seed.profile.avatarTransform,
-    birthDate: raw.profile?.birthDate || seed.profile.birthDate || DEFAULT_BIRTH_DATE,
+    birthDate: raw.profile?.birthDate ?? "",
     education: {
       ...seed.profile.education,
       ...(raw.profile?.education || {}),
@@ -139,33 +138,17 @@ function normalizeDatabase(raw: Partial<PortfolioDatabase>): PortfolioDatabase {
       ...seed.sectionHeaders,
       ...(raw.sectionHeaders || {}),
     },
-    marqueePrinciples:
-      Array.isArray(raw.marqueePrinciples) && raw.marqueePrinciples.length > 0
-        ? raw.marqueePrinciples
-        : seed.marqueePrinciples,
-    pillars:
-      Array.isArray(raw.pillars) && raw.pillars.length > 0
-        ? raw.pillars
-        : seed.pillars,
-    skills:
-      Array.isArray(raw.skills) && raw.skills.length > 0
-        ? raw.skills
-        : seed.skills,
-    certificates:
-      Array.isArray(raw.certificates) && raw.certificates.length > 0
-        ? raw.certificates
-        : seed.certificates,
-    projects:
-      Array.isArray(raw.projects) && raw.projects.length > 0
-        ? raw.projects
-        : seed.projects,
-    impactMetrics:
-      Array.isArray(raw.impactMetrics) && raw.impactMetrics.length > 0
-        ? raw.impactMetrics
-        : seed.impactMetrics,
+    marqueePrinciples: Array.isArray(raw.marqueePrinciples)
+      ? raw.marqueePrinciples
+      : [],
+    pillars: Array.isArray(raw.pillars) ? raw.pillars : [],
+    skills: Array.isArray(raw.skills) ? raw.skills : [],
+    certificates: Array.isArray(raw.certificates) ? raw.certificates : [],
+    projects: Array.isArray(raw.projects) ? raw.projects : [],
+    impactMetrics: Array.isArray(raw.impactMetrics) ? raw.impactMetrics : [],
     appearance: sanitizeAppearanceConfig(raw.appearance),
-    messages: Array.isArray(raw.messages) ? raw.messages : seed.messages,
-    analytics: Array.isArray(raw.analytics) ? raw.analytics : seed.analytics,
+    messages: Array.isArray(raw.messages) ? raw.messages : [],
+    analytics: Array.isArray(raw.analytics) ? raw.analytics : [],
     updatedAt: raw.updatedAt || seed.updatedAt,
   };
 }
@@ -204,79 +187,94 @@ async function readSupabaseDBWithStatus(): Promise<SupabaseReadResult> {
   }
 
   const startedAt = Date.now();
-  try {
-    const res = await fetch(
-      `${url}/rest/v1/portfolio_store?id=eq.main&select=payload`,
-      {
-        headers: buildSupabaseHeaders(key),
-        cache: "no-store",
-        signal: AbortSignal.timeout(4500),
-      }
-    );
-    const latencyMs = Math.max(1, Date.now() - startedAt);
+  let lastError = "Network request failed";
 
-    if (!res.ok) {
-      return {
-        reachable: false,
-        rowFound: false,
-        data: null,
-        hasLegacyRelationalArrays: false,
-        latencyMs,
-        error: `Supabase returned HTTP ${res.status}.`,
-      };
-    }
-
-    const rows = await res.json();
-    if (Array.isArray(rows) && rows.length > 0 && rows[0]?.payload) {
-      const rawPayload = rows[0].payload as Partial<PortfolioDatabase>;
-      const legacyMessages = Array.isArray(rawPayload.messages)
-        ? rawPayload.messages
-        : [];
-      const legacyAnalytics = Array.isArray(rawPayload.analytics)
-        ? rawPayload.analytics
-        : [];
-      const hasLegacy = legacyMessages.length > 0 || legacyAnalytics.length > 0;
-
-      if (hasLegacy && !legacyRelationalBackfilled) {
-        try {
-          await backfillLegacyRelationalData({
-            messages: legacyMessages,
-            analytics: legacyAnalytics,
-          });
-          legacyRelationalBackfilled = true;
-        } catch {
-          // Retry backfill cleanly on next request
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/portfolio_store?id=eq.main&select=payload`,
+        {
+          headers: buildSupabaseHeaders(key),
+          cache: "no-store",
+          signal: AbortSignal.timeout(attempt === 0 ? 4500 : 6000),
         }
+      );
+      const latencyMs = Math.max(1, Date.now() - startedAt);
+
+      if (!res.ok) {
+        lastError = `Supabase returned HTTP ${res.status}.`;
+        if (attempt === 0 && (res.status >= 500 || res.status === 429)) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          continue;
+        }
+        return {
+          reachable: false,
+          rowFound: false,
+          data: null,
+          hasLegacyRelationalArrays: false,
+          latencyMs,
+          error: lastError,
+        };
+      }
+
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0 && rows[0]?.payload) {
+        const rawPayload = rows[0].payload as Partial<PortfolioDatabase>;
+        const legacyMessages = Array.isArray(rawPayload.messages)
+          ? rawPayload.messages
+          : [];
+        const legacyAnalytics = Array.isArray(rawPayload.analytics)
+          ? rawPayload.analytics
+          : [];
+        const hasLegacy = legacyMessages.length > 0 || legacyAnalytics.length > 0;
+
+        if (hasLegacy && !legacyRelationalBackfilled) {
+          try {
+            await backfillLegacyRelationalData({
+              messages: legacyMessages,
+              analytics: legacyAnalytics,
+            });
+            legacyRelationalBackfilled = true;
+          } catch {
+            // Retry backfill cleanly on next request
+          }
+        }
+
+        return {
+          reachable: true,
+          rowFound: true,
+          data: normalizeContentOnly(rawPayload),
+          hasLegacyRelationalArrays: hasLegacy,
+          latencyMs,
+          error: null,
+        };
       }
 
       return {
         reachable: true,
-        rowFound: true,
-        data: normalizeContentOnly(rawPayload),
-        hasLegacyRelationalArrays: hasLegacy,
+        rowFound: false,
+        data: null,
+        hasLegacyRelationalArrays: false,
         latencyMs,
         error: null,
       };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Network request failed";
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        continue;
+      }
     }
-
-    return {
-      reachable: true,
-      rowFound: false,
-      data: null,
-      hasLegacyRelationalArrays: false,
-      latencyMs,
-      error: null,
-    };
-  } catch (err) {
-    return {
-      reachable: false,
-      rowFound: false,
-      data: null,
-      hasLegacyRelationalArrays: false,
-      latencyMs: Math.max(1, Date.now() - startedAt),
-      error: err instanceof Error ? err.message : "Network request failed",
-    };
   }
+
+  return {
+    reachable: false,
+    rowFound: false,
+    data: null,
+    hasLegacyRelationalArrays: false,
+    latencyMs: Math.max(1, Date.now() - startedAt),
+    error: lastError,
+  };
 }
 
 export interface DatabaseHealthReport {
@@ -577,11 +575,21 @@ async function writeSupabaseDB(db: PortfolioDatabase): Promise<void> {
   }
 }
 
-async function readPortfolioContentUncached(): Promise<PortfolioDatabase> {
+async function readPortfolioContentWithMeta(): Promise<{
+  data: PortfolioDatabase;
+  degraded: boolean;
+}> {
+  let degradedCloudFallback = false;
+
   // 1. Try Supabase if configured
   if (getStorageMode() === "supabase") {
     const cloudResult = await readSupabaseDBWithStatus();
-    if (cloudResult.data) return cloudResult.data;
+    if (cloudResult.data) {
+      return { data: cloudResult.data, degraded: false };
+    }
+    if (!cloudResult.reachable) {
+      degradedCloudFallback = true;
+    }
   }
 
   // 2. Local JSON database store (only seed when file truly does not exist — ENOENT)
@@ -590,17 +598,25 @@ async function readPortfolioContentUncached(): Promise<PortfolioDatabase> {
     try {
       const content = await fs.readFile(localFile, "utf-8");
       const parsed = JSON.parse(content) as Partial<PortfolioDatabase>;
-      return normalizeContentOnly(parsed);
+      return {
+        data: normalizeContentOnly(parsed),
+        degraded: degradedCloudFallback,
+      };
     } catch (err) {
       const code = (err as NodeJS.ErrnoException | undefined)?.code;
       if (code === "ENOENT") {
         const seedContent = normalizeContentOnly(getDefaultSeedDatabase());
-        try {
-          await writeFileAtomic(localFile, JSON.stringify(seedContent, null, 2));
-        } catch {
-          // Ignore write error on read-only serverless fs if Supabase isn't connected yet
+        if (!degradedCloudFallback) {
+          try {
+            await writeFileAtomic(
+              localFile,
+              JSON.stringify(seedContent, null, 2)
+            );
+          } catch {
+            // Ignore write error on read-only serverless fs if Supabase isn't connected yet
+          }
         }
-        return seedContent;
+        return { data: seedContent, degraded: degradedCloudFallback };
       }
       const isTransient =
         code === "EBUSY" ||
@@ -617,6 +633,11 @@ async function readPortfolioContentUncached(): Promise<PortfolioDatabase> {
     }
   }
   throw new StorageReadError("Unable to read local portfolio database file.");
+}
+
+async function readPortfolioContentUncached(): Promise<PortfolioDatabase> {
+  const result = await readPortfolioContentWithMeta();
+  return result.data;
 }
 
 async function readPortfolioContentForWrite(): Promise<PortfolioDatabase> {
@@ -637,7 +658,16 @@ async function readPortfolioContentForWrite(): Promise<PortfolioDatabase> {
 }
 
 const getCachedPortfolioContentFromNext = unstable_cache(
-  async () => readPortfolioContentUncached(),
+  async () => {
+    const result = await readPortfolioContentWithMeta();
+    // Never poison Next.js Data Cache with fallback seed data during a transient Supabase outage
+    if (result.degraded) {
+      throw new StorageReadError(
+        "Transient Supabase outage — refusing to cache fallback seed."
+      );
+    }
+    return result.data;
+  },
   ["portfolio-database-store"],
   {
     tags: [PORTFOLIO_CACHE_TAG],
@@ -678,13 +708,20 @@ export async function getPortfolioContent(options?: {
         };
         return cached;
       } catch {
-        const direct = await readPortfolioContentUncached();
-        serverMemoryCache = {
-          scopeKey,
-          data: direct,
-          expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
-        };
-        return direct;
+        const direct = await readPortfolioContentWithMeta();
+        if (!direct.degraded) {
+          serverMemoryCache = {
+            scopeKey,
+            data: direct.data,
+            expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
+          };
+          return direct.data;
+        }
+        // Prefer last verified snapshot over fallback defaults during transient Supabase blips
+        if (serverMemoryCache && serverMemoryCache.scopeKey === scopeKey) {
+          return serverMemoryCache.data;
+        }
+        return direct.data;
       } finally {
         if (inflightContentRead?.scopeKey === scopeKey) {
           inflightContentRead = null;
@@ -696,13 +733,19 @@ export async function getPortfolioContent(options?: {
     return loadCachedPromise;
   }
 
-  const fresh = await readPortfolioContentUncached();
-  serverMemoryCache = {
-    scopeKey,
-    data: fresh,
-    expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
-  };
-  return fresh;
+  const fresh = await readPortfolioContentWithMeta();
+  if (!fresh.degraded) {
+    serverMemoryCache = {
+      scopeKey,
+      data: fresh.data,
+      expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
+    };
+    return fresh.data;
+  }
+  if (serverMemoryCache && serverMemoryCache.scopeKey === scopeKey) {
+    return serverMemoryCache.data;
+  }
+  return fresh.data;
 }
 
 /**

@@ -2,8 +2,11 @@
 
 import { useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePortfolio } from "@/context/PortfolioContext";
 import { MonogramBadge } from "@/components/common/MonogramBadge";
+import { preloadDeferredSections } from "@/components/sections/DeferredSections";
+import { fetchPublicGitHubSnapshot } from "@/components/sections/GitHubProofBar";
 import {
   PRELOADER_SEEN_SESSION_KEY,
   resolveEffectiveReducedMotion,
@@ -13,9 +16,68 @@ import {
   PRELOADER_ARM_EVENT,
   PRELOADER_START_EVENT,
 } from "@/lib/brandPortalStatus";
+import { resolveInstantImageUrl } from "@/lib/instantImageCache";
+import { preloadJumpscareAudio } from "@/lib/jumpscareAudio";
+import { queryKeys } from "@/lib/queryClient";
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(done, timeoutMs);
+    promise.then(done, done);
+  });
+}
+
+function preloadImageAsset(rawUrl: string, timeoutMs = 2400): Promise<void> {
+  const src = resolveInstantImageUrl(rawUrl).trim();
+  if (!src || typeof window === "undefined" || typeof Image === "undefined") {
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(finish, timeoutMs);
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (typeof img.decode === "function") {
+        img.decode().then(finish, finish);
+      } else {
+        finish();
+      }
+    };
+    img.onerror = finish;
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      if (typeof img.decode === "function") {
+        img.decode().then(finish, finish);
+      } else {
+        finish();
+      }
+    }
+  });
+}
 
 export function Preloader() {
-  const { profile, appearance } = usePortfolio();
+  const {
+    profile,
+    projects,
+    certificates,
+    appearance,
+    isPublicPortfolioSettled,
+  } = usePortfolio();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const preloaderMode = appearance.preloaderMode;
   const reducedMotion = resolveEffectiveReducedMotion(appearance);
@@ -27,12 +89,25 @@ export function Preloader() {
   const [runNonce, setRunNonce] = useState(0);
   const countRef = useRef<HTMLSpanElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+
+  // Live refs read by the RAF loop so incoming data/assets never restart the curtain animation
+  const portfolioSettledRef = useRef(isPublicPortfolioSettled);
+  const baseChunksReadyRef = useRef(false);
+  const mediaPreloadDoneRef = useRef(false);
+  const completedMediaSigRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    portfolioSettledRef.current = isPublicPortfolioSettled;
+  }, [isPublicPortfolioSettled]);
 
   // Listen for Admin -> Public Portfolio curtain handoff so the sliding curtain exits
   // directly onto the "Preparing workspace & systems" loading screen with zero Hero flash.
   useEffect(() => {
     const handleArm = () => {
       if (preloaderMode === "off" || reducedMotion) return;
+      completedMediaSigRef.current = null;
+      mediaPreloadDoneRef.current = false;
       setComplete(false);
       setExiting(false);
       setForceRun(true);
@@ -66,6 +141,138 @@ export function Preloader() {
 
   // Mount the full-viewport curtain on "/" (and while armed behind the exiting Admin slide curtain).
   const skipPreloader = !armedHold && (!pathname || pathname !== "/");
+
+  // Stage 1: Eagerly preload split section bundles (Projects, Certificates, Contact),
+  // live GitHub stats, and web fonts while the Preloader is active.
+  useEffect(() => {
+    if (skipPreloader || complete || armedHold) return;
+    let cancelled = false;
+    baseChunksReadyRef.current = false;
+
+    const fontsTask =
+      typeof document !== "undefined" && document.fonts?.ready
+        ? withTimeout(document.fonts.ready, 1600)
+        : Promise.resolve();
+
+    const githubTask = withTimeout(
+      queryClient.prefetchQuery({
+        queryKey: queryKeys.publicGithub,
+        queryFn: fetchPublicGitHubSnapshot,
+        staleTime: 10 * 60 * 1000,
+      }),
+      2200
+    );
+
+    const sectionsTask = withTimeout(preloadDeferredSections(), 3000);
+
+    void Promise.allSettled([sectionsTask, githubTask, fontsTask]).then(() => {
+      if (!cancelled) {
+        baseChunksReadyRef.current = true;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [skipPreloader, complete, armedHold, runNonce, queryClient]);
+
+  // Stage 2: Once live `/api/portfolio` data has settled, preload all critical visual assets
+  // (Hero avatar, monogram, published project & certificate covers) AND jumpscare audio/visual
+  // inside the Preloader so everything renders & plays with zero delay when the curtain lifts.
+  useEffect(() => {
+    if (skipPreloader || complete || armedHold) return;
+    if (!isPublicPortfolioSettled) return;
+
+    const imageUrls = new Set<string>();
+    const avatarUrl = (profile.avatarUrl || "").trim();
+    if (avatarUrl) imageUrls.add(avatarUrl);
+    if (profile.monogramImageUrl?.trim()) {
+      imageUrls.add(profile.monogramImageUrl.trim());
+    }
+
+    for (const proj of projects
+      .filter((p) => p.published !== false)
+      .slice(0, 6)) {
+      if (proj.image?.trim()) imageUrls.add(proj.image.trim());
+    }
+
+    for (const cert of certificates
+      .filter((c) => c.published !== false)
+      .slice(0, 3)) {
+      const isPdf =
+        cert.fileType === "pdf" ||
+        cert.fileUrl?.toLowerCase().endsWith(".pdf");
+      const thumb =
+        cert.thumbnailUrl?.trim() || (!isPdf ? cert.fileUrl?.trim() : "");
+      if (thumb) imageUrls.add(thumb);
+    }
+
+    if (appearance.jumpscareEnabled && appearance.jumpscareImageUrl?.trim()) {
+      imageUrls.add(appearance.jumpscareImageUrl.trim());
+    }
+
+    const scareAudioUrl =
+      appearance.jumpscareEnabled && appearance.jumpscareAudioUrl?.trim()
+        ? appearance.jumpscareAudioUrl.trim()
+        : "";
+
+    const mediaSignature = `${runNonce}|${Array.from(imageUrls).join(",")}|${scareAudioUrl}`;
+    if (completedMediaSigRef.current === mediaSignature) {
+      mediaPreloadDoneRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    mediaPreloadDoneRef.current = false;
+
+    const tasks: Promise<void>[] = [
+      withTimeout(
+        Promise.allSettled(
+          Array.from(imageUrls).map((url) => preloadImageAsset(url, 2400))
+        ),
+        2600
+      ),
+    ];
+
+    if (scareAudioUrl) {
+      tasks.push(
+        withTimeout(
+          preloadJumpscareAudio(scareAudioUrl, {
+            eagerOnset: true,
+          }),
+          3200
+        )
+      );
+    }
+
+    void Promise.allSettled(tasks).then(() => {
+      if (cancelled) return;
+      // Wait 1 paint frame so React has flushed all fresh portfolio DOM before revealing
+      requestAnimationFrame(() => {
+        if (!cancelled) {
+          completedMediaSigRef.current = mediaSignature;
+          mediaPreloadDoneRef.current = true;
+        }
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    skipPreloader,
+    complete,
+    armedHold,
+    runNonce,
+    isPublicPortfolioSettled,
+    profile.avatarUrl,
+    profile.monogramImageUrl,
+    projects,
+    certificates,
+    appearance.jumpscareEnabled,
+    appearance.jumpscareImageUrl,
+    appearance.jumpscareAudioUrl,
+  ]);
 
   useEffect(() => {
     if (skipPreloader || complete || armedHold) {
@@ -111,35 +318,71 @@ export function Preloader() {
       }
     };
 
-    const minCountDurationMs = forceRun ? 760 : 360;
-    const maxBootWaitMs = 950;
-    const holdAtFullMs = forceRun ? 110 : 40;
+    const minCountDurationMs = forceRun ? 760 : 440;
+    const maxWorkspaceWaitMs = 1500;
+    const maxBootWaitMs = 6200;
+    const holdAtFullMs = forceRun ? 110 : 50;
     const exitDurationMs = 500;
     const startTime = performance.now();
     let rafId = 0;
     let lastShown = -1;
     let lastCommitAt = 0;
+    let lastStatus = "";
     let pauseTimer: ReturnType<typeof setTimeout> | null = null;
     let doneTimer: ReturnType<typeof setTimeout> | null = null;
 
     if (countRef.current) countRef.current.textContent = "0";
     if (barRef.current) barRef.current.style.transform = "scaleX(0)";
 
+    const setStatusText = (next: string) => {
+      if (statusRef.current && next !== lastStatus) {
+        lastStatus = next;
+        statusRef.current.textContent = next;
+      }
+    };
+
     const tick = (now: number) => {
       const elapsed = now - startTime;
-      const bootSettled =
-        isWorkspaceBootReady() || elapsed >= maxBootWaitMs;
+      const portfolioReady = portfolioSettledRef.current;
+      const chunksReady = baseChunksReadyRef.current;
+      const mediaReady = mediaPreloadDoneRef.current;
+      const workspaceReady =
+        isWorkspaceBootReady() || elapsed >= maxWorkspaceWaitMs;
+
+      const allDataLoaded =
+        (portfolioReady && chunksReady && mediaReady && workspaceReady) ||
+        elapsed >= maxBootWaitMs;
       const minElapsedReached = elapsed >= minCountDurationMs;
-      const readyToComplete = minElapsedReached && bootSettled;
+      const readyToComplete = minElapsedReached && allDataLoaded;
 
       const t = Math.min(1, elapsed / minCountDurationMs);
       const baseEased = 1 - Math.pow(1 - t, 3);
-      // Hold smoothly up to 92% while waiting for device recognition & workspace preloads
+
+      // Smooth milestone ceiling reflecting real live-data, media, and audio preload phases
+      let progressCap = 0.94;
+      if (!portfolioReady) {
+        progressCap = 0.68;
+        setStatusText("Syncing live portfolio & projects");
+      } else if (!chunksReady || !mediaReady) {
+        progressCap = 0.92;
+        setStatusText("Preloading systems, media & audio");
+      } else if (!workspaceReady) {
+        progressCap = 0.96;
+        setStatusText("Preparing workspace & systems");
+      } else {
+        setStatusText("Workspace & systems ready");
+      }
+
+      const slowDrift =
+        elapsed > minCountDurationMs
+          ? Math.min(0.06, ((elapsed - minCountDurationMs) / maxBootWaitMs) * 0.08)
+          : 0;
+
       const progress = readyToComplete
         ? 1
-        : bootSettled
+        : allDataLoaded
           ? baseEased
-          : Math.min(0.92, baseEased * 0.92);
+          : Math.min(progressCap, baseEased * (progressCap - 0.04) + slowDrift);
       const nextVal = readyToComplete ? 100 : Math.round(progress * 100);
 
       if (barRef.current) {
@@ -309,7 +552,10 @@ export function Preloader() {
             <span className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.2em] text-(--text-muted) block truncate">
               {profile.education.status}
             </span>
-            <p className="text-xs sm:text-sm text-(--text-secondary) mt-0.5 truncate">
+            <p
+              ref={statusRef}
+              className="text-xs sm:text-sm text-(--text-secondary) mt-0.5 truncate"
+            >
               Preparing workspace &amp; systems
             </p>
           </div>

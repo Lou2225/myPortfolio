@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSafeUploadStoragePath } from "@/lib/backups";
-import { getDefaultSeedDatabase } from "@/lib/db";
+import { createTestPortfolioFixture } from "../fixtures/portfolioFixture";
 import {
   contactFormSchema,
   contactReplySchema,
@@ -66,7 +66,7 @@ describe("Validation & Path Traversal Guards", () => {
   });
 
   it("validates backup/restore payloads including extended reply fields and analytics", () => {
-    const seed = getDefaultSeedDatabase();
+    const seed = createTestPortfolioFixture();
     const parsed = portfolioRestoreSchema.safeParse({
       profile: seed.profile,
       projects: seed.projects,

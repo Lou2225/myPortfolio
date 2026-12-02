@@ -27,13 +27,25 @@ function resolvePublishedProject(
 
   const project = published[index];
   const prevProject =
-    published.length > 1
+    published.length > 2
       ? published[(index - 1 + published.length) % published.length]
-      : null;
+      : published.length === 2 && index > 0
+        ? published[index - 1]
+        : null;
   const nextProject =
-    published.length > 1 ? published[(index + 1) % published.length] : null;
+    published.length > 2
+      ? published[(index + 1) % published.length]
+      : published.length === 2 && index < published.length - 1
+        ? published[index + 1]
+        : null;
 
-  return { project, prevProject, nextProject };
+  return {
+    project,
+    prevProject,
+    nextProject,
+    currentIndex: index,
+    totalCount: published.length,
+  };
 }
 
 export async function generateMetadata({
@@ -92,6 +104,8 @@ export default async function ProjectCaseStudyPage({
       project={resolved.project}
       prevProject={resolved.prevProject}
       nextProject={resolved.nextProject}
+      currentIndex={resolved.currentIndex}
+      totalCount={resolved.totalCount}
     />
   );
 }

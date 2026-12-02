@@ -87,20 +87,6 @@ function buildProjectsSignature(items: Project[]): string {
   );
 }
 
-function createUniqueProjectTitle(existing: Project[]): string {
-  const baseTitle = "New Full-Stack System";
-  const taken = new Set(existing.map((item) => item.title.trim().toLowerCase()));
-  if (!taken.has(baseTitle.toLowerCase())) {
-    return baseTitle;
-  }
-
-  let suffix = 2;
-  while (taken.has(`${baseTitle} ${suffix}`.toLowerCase())) {
-    suffix += 1;
-  }
-  return `${baseTitle} ${suffix}`;
-}
-
 function buildInitialTechIds(
   items: Project[],
   prefix = "init"
@@ -307,8 +293,7 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
       delete next[projectId];
       return next;
     });
-    const baselineImage =
-      savedImageById[projectId] ?? "/images/projects/capstone.webp";
+    const baselineImage = savedImageById[projectId] ?? "";
     handleUpdateField(projectId, "image", baselineImage);
   };
 
@@ -415,23 +400,20 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
     const currentYear = String(new Date().getFullYear());
     const newProject: Project = {
       id: newId,
-      title: createUniqueProjectTitle(draft),
-      category: "Full-Stack Architecture",
+      title: "",
+      category: "",
       year: currentYear,
-      role: "Solo Lead Developer",
-      outcome: "100% End-to-End Ownership",
-      metrics: "Sub-100ms Response · Production Ready",
-      description:
-        "Executive summary of this engineered software system and measurable impact.",
-      problem:
-        "Key technical or business bottleneck solved through scalable system architecture.",
-      solution:
-        "How database modeling, API layers, and frontend precision solved it cleanly.",
-      stack: ["PostgreSQL", "Next.js", "TypeScript", "Tailwind CSS"],
-      image: "/images/projects/capstone.webp",
+      role: "",
+      outcome: "",
+      metrics: "",
+      description: "",
+      problem: "",
+      solution: "",
+      stack: [],
+      image: "",
       githubUrl: "",
       liveUrl: "",
-      featured: true,
+      featured: false,
       published: true,
     };
 
@@ -439,9 +421,7 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
     setDraft((prev) => [...prev, newProject]);
     setTechIdsByProject((prev) => ({
       ...prev,
-      [newId]: newProject.stack.map(
-        (_, i) => `tech-${newId}-${nextTechKeyRef.current++}-${i}`
-      ),
+      [newId]: [],
     }));
     handleOpenProject(newId, 0);
   };

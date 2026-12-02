@@ -10,17 +10,25 @@ const MARQUEE_DURATION_BY_SPEED: Record<MarqueeSpeedMode, string> = {
 };
 
 export interface MarqueeProps {
-  marqueePrinciples: string[];
+  marqueePrinciples?: string[];
   marqueeSpeed?: MarqueeSpeedMode;
 }
 
 export function Marquee({
-  marqueePrinciples,
+  marqueePrinciples: propPrinciples,
   marqueeSpeed = "normal",
 }: MarqueeProps) {
-  const { appearance } = usePortfolio();
+  const { appearance, marqueePrinciples: livePrinciples } = usePortfolio();
+  const marqueePrinciples =
+    livePrinciples && livePrinciples.length > 0
+      ? livePrinciples
+      : propPrinciples ?? [];
   const activeSpeed = appearance?.marqueeSpeed ?? marqueeSpeed;
   const duration = MARQUEE_DURATION_BY_SPEED[activeSpeed] ?? "24s";
+
+  if (marqueePrinciples.length === 0) {
+    return null;
+  }
 
   return (
     <section

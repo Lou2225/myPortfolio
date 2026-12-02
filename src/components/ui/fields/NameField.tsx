@@ -32,7 +32,7 @@ export function NameField({
   value,
   onChange,
   onValidChange,
-  placeholder = "Jane Doe",
+  placeholder = "",
   required = true,
   minLength = 2,
   maxLength = 80,

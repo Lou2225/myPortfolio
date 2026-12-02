@@ -529,7 +529,6 @@ export function ProfileHeroManager({
             maxLength={40}
             showIcon={false}
             forceTouched={forceTouched}
-            placeholder="Valdellon"
           />
 
           <NameField
@@ -603,7 +602,6 @@ export function ProfileHeroManager({
             onChange={(heroCtaPrimary) =>
               setDraft({ ...draft, heroCtaPrimary })
             }
-            placeholder="View Systems"
             minLength={2}
             maxLength={32}
             showCounter
@@ -616,7 +614,6 @@ export function ProfileHeroManager({
             onChange={(heroCtaSecondary) =>
               setDraft({ ...draft, heroCtaSecondary })
             }
-            placeholder="Contact Me"
             minLength={2}
             maxLength={32}
             showCounter
@@ -627,7 +624,6 @@ export function ProfileHeroManager({
             label="Scroll Cue Label"
             value={draft.heroScrollCue ?? ""}
             onChange={(heroScrollCue) => setDraft({ ...draft, heroScrollCue })}
-            placeholder="Scroll to enter the story"
             minLength={3}
             maxLength={60}
             showCounter
@@ -704,7 +700,6 @@ export function ProfileHeroManager({
           urlKey: "avatarUrl",
           transformKey: "avatarTransform",
           noun: "Portrait",
-          fallbackUrl: "/assets/hero/avatar.png",
         });
 
         return (
@@ -717,7 +712,6 @@ export function ProfileHeroManager({
                 label="Monogram Logo Image (Updates Favicon)"
                 {...monogramBindings}
                 folder="monogram"
-                placeholder="/uploads/monogram/logo.png or https://..."
                 required={false}
                 previewShape="circle"
                 previewSize="lg"
@@ -736,7 +730,6 @@ export function ProfileHeroManager({
                 label="Portrait Image Path or URL"
                 {...avatarBindings}
                 folder="hero"
-                placeholder="/assets/hero/avatar.png"
                 required
                 previewShape="squircle"
                 previewSize="lg"
@@ -757,7 +750,6 @@ export function ProfileHeroManager({
         </h3>
         <UrlField
           label="Resume PDF Path or Drive Link"
-          placeholder="/uploads/resume/lou-cv.pdf or https://..."
           value={draft.resumeUrl || ""}
           onChange={(resumeUrl) => setDraft({ ...draft, resumeUrl })}
           required={false}
@@ -849,7 +841,6 @@ export function ProfileHeroManager({
               setRoleFeedback(null);
               setNewRole(val);
             }}
-            placeholder="e.g. Cloud Systems Engineer"
             required={false}
             minLength={2}
             maxLength={60}

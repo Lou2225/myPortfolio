@@ -731,7 +731,6 @@ export function DatabaseBackupSettings({
             label="Checkpoint Label"
             value={checkpointLabel}
             onChange={(val) => setCheckpointLabel(val.slice(0, 80))}
-            placeholder="e.g., Before Q4 Portfolio Redesign"
             required={false}
             minLength={0}
             maxLength={80}

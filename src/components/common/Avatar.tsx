@@ -22,7 +22,7 @@ function clampAvatarAspect(rawAspect: number): number {
 
 export function Avatar({
   className,
-  imageSrc = "/assets/hero/avatar.webp",
+  imageSrc = "",
   transform,
 }: AvatarProps) {
   const { appearance, profile } = usePortfolio();
@@ -58,6 +58,7 @@ export function Avatar({
 
   const useTransformedView =
     Boolean(transform) && !isIdentityImageTransform(transform, "squircle");
+  const isCircleShape = Boolean(transform?.clipCircle);
 
   const hasCustomImage = Boolean(imageSrc) && failedSrc !== imageSrc;
   const showRimGlow = appearance.heroRimGlow;
@@ -86,7 +87,12 @@ export function Avatar({
 
       {/* Real Photo Cutout or Dynamic Profile Fallback */}
       {hasCustomImage ? (
-        <div className="relative w-full h-full flex items-end justify-center [@media(hover:hover)_and_(pointer:fine)]:contrast-105">
+        <div
+          className={cn(
+            "relative w-full h-full flex items-end justify-center [@media(hover:hover)_and_(pointer:fine)]:contrast-105",
+            !isCircleShape && "avatar-shoulder-fade"
+          )}
+        >
           {useTransformedView ? (
             <TransformedImage
               src={imageSrc}
@@ -147,8 +153,10 @@ export function Avatar({
         </div>
       )}
 
-      {/* Gradient Melt Base — Crisp bottom seam fade without veiling portrait or name */}
-      <div className="avatar-bottom-melt absolute inset-x-0 bottom-0 h-8 sm:h-12 lg:h-14 bg-linear-to-b from-transparent via-[#08080a]/50 to-[#08080a] pointer-events-none z-20" />
+      {/* Gradient Melt Base — Applied to fallback card only; cutout portraits alpha-dissolve via `.avatar-shoulder-fade` */}
+      {!hasCustomImage && (
+        <div className="avatar-bottom-melt absolute inset-x-0 bottom-0 h-8 sm:h-12 lg:h-14 bg-linear-to-b from-transparent via-[#08080a]/50 to-[#08080a] pointer-events-none z-20" />
+      )}
     </div>
   );
 }

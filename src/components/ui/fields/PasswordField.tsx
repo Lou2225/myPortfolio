@@ -34,7 +34,7 @@ export function PasswordField({
   value,
   onChange,
   onValidChange,
-  placeholder = "Enter password...",
+  placeholder = "",
   required = true,
   minLength = 4,
   maxLength = 128,

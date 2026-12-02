@@ -1,25 +1,29 @@
 import type { MetadataRoute } from "next";
-import { profileData } from "@/data/portfolio";
 import { DEFAULT_APPEARANCE } from "@/data/appearance";
 import { getPortfolioContent } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  let name = `${profileData.name} ${profileData.lastName} — ${profileData.headline}`;
-  let shortName = profileData.monogram || "LDV";
-  let description = profileData.bio;
+  let name = "Portfolio";
+  let shortName = "Portfolio";
+  let description = "";
   let canvasHex = DEFAULT_APPEARANCE.defaultTheme === "light" ? "#f5f2eb" : "#08080a";
 
   try {
     const db = await getPortfolioContent();
-    const shortTitle = `${db.profile.name || profileData.name} ${db.profile.lastName || profileData.lastName}`;
-    name = `${shortTitle} — ${db.profile.headline || profileData.headline}`;
-    shortName = (db.profile.monogram || profileData.monogram || "LDV").slice(0, 12);
-    description = db.profile.bio || profileData.bio;
+    const shortTitle = [db.profile.name, db.profile.lastName]
+      .map((s) => (s || "").trim())
+      .filter(Boolean)
+      .join(" ");
+    if (shortTitle || db.profile.headline) {
+      name = [shortTitle, db.profile.headline].filter(Boolean).join(" — ");
+    }
+    shortName = (db.profile.monogram || shortTitle || "Portfolio").slice(0, 12);
+    description = db.profile.bio || "";
     canvasHex = db.appearance.defaultTheme === "light" ? "#f5f2eb" : "#08080a";
   } catch {
-    // Fall back to seed defaults if DB read is temporarily unreachable
+    // Keep neutral manifest defaults if DB read is temporarily unreachable
   }
 
   return {

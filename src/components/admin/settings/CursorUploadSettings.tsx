@@ -278,7 +278,6 @@ export function CursorUploadSettings({
               onFeedback({ type: "error", message })
             }
             removeDescription="This clears your uploaded Default Cursor path from the draft until saved via the Brand Portal."
-            placeholder="/uploads/cursors/default.png"
             previewShape="squircle"
             previewSize="md"
             previewFit="contain"
@@ -351,7 +350,6 @@ export function CursorUploadSettings({
               onFeedback({ type: "error", message })
             }
             removeDescription="This clears your Hover / Link Pointer asset path from the draft; links will fall back to your Default Cursor."
-            placeholder="/uploads/cursors/pointer.png"
             previewShape="squircle"
             previewSize="md"
             previewFit="contain"

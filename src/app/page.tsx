@@ -12,6 +12,8 @@ import { StarfieldCanvas } from "@/components/motion/StarfieldCanvas";
 import { getPortfolioContent } from "@/lib/db";
 import { getSiteOrigin } from "@/lib/siteUrl";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const db = await getPortfolioContent();
   const origin = getSiteOrigin();

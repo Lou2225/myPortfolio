@@ -29,7 +29,7 @@ export function EmailField({
   value,
   onChange,
   onValidChange,
-  placeholder = "jane@company.com",
+  placeholder = "",
   required = true,
   maxLength = 120,
   showIcon = true,

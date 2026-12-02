@@ -761,7 +761,6 @@ export function CertificatesManager({
                             certificatesEyebrow: v,
                           }))
                         }
-                        placeholder="CH // 03 · Certified Competence"
                         maxLength={60}
                       />
                       <TextField
@@ -773,7 +772,6 @@ export function CertificatesManager({
                             certificatesHeading: v,
                           }))
                         }
-                        placeholder="CREDENTIALS & RECOGNITIONS."
                         maxLength={80}
                       />
                     </div>
@@ -786,7 +784,6 @@ export function CertificatesManager({
                           certificatesSubtitle: v,
                         }))
                       }
-                      placeholder="Academic honors, applied business analytics credentials, and engineering certifications."
                       maxLength={200}
                     />
                   </div>

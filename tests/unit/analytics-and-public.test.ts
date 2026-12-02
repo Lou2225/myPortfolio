@@ -7,13 +7,13 @@ import {
   serializeAnalyticsCsv,
   toLocalYmd,
 } from "@/lib/analytics";
-import { getDefaultSeedDatabase } from "@/lib/db";
+import { createTestPortfolioFixture } from "../fixtures/portfolioFixture";
 import { toPublicPortfolioPayload } from "@/lib/portfolioPublic";
 import type { PortfolioDatabase } from "@/types/portfolio";
 
 describe("Public Portfolio DTO & Analytics Engine", () => {
   it("strips private PII, drafts, messages, and analytics from public payloads", () => {
-    const seed = getDefaultSeedDatabase();
+    const seed = createTestPortfolioFixture();
     const db: PortfolioDatabase = {
       ...seed,
       profile: {
@@ -88,7 +88,7 @@ describe("Public Portfolio DTO & Analytics Engine", () => {
 
   it("aggregates session KPIs accurately and neutralizes CSV formula injection", () => {
     const nowMs = Date.UTC(2026, 10, 16, 12, 0, 0);
-    const seed = getDefaultSeedDatabase();
+    const seed = createTestPortfolioFixture();
     const targetProject = seed.projects[0]?.id || "proj-1";
 
     const db: PortfolioDatabase = {
@@ -170,7 +170,7 @@ describe("Public Portfolio DTO & Analytics Engine", () => {
 
     const fromYmd = toLocalYmd(day1Start);
     const toYmd = toLocalYmd(day4Mid);
-    const seed = getDefaultSeedDatabase();
+    const seed = createTestPortfolioFixture();
     const projectA = seed.projects[0];
     const projectB = seed.projects[1];
     const projectATitle = projectA?.title || "Capstone System";

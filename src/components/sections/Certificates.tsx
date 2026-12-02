@@ -22,8 +22,9 @@ export function Certificates({
   sectionHeaders: propSectionHeaders,
 }: CertificatesProps) {
   const portfolio = usePortfolio();
-  const certificates = propCertificates ?? portfolio.certificates ?? EMPTY_CERTIFICATES;
-  const sectionHeaders = propSectionHeaders ?? portfolio.sectionHeaders;
+  const certificates =
+    portfolio.certificates ?? propCertificates ?? EMPTY_CERTIFICATES;
+  const sectionHeaders = portfolio.sectionHeaders ?? propSectionHeaders;
 
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [selectedCertIndex, setSelectedCertIndex] = useState<number | null>(null);

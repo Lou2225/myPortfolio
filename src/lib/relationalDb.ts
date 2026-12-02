@@ -200,7 +200,7 @@ async function readLocalMessagesFile(): Promise<ContactMessage[]> {
       throw new StorageReadError("Unable to read local contact messages store.");
     }
     const legacy = await readLegacyLocalField<ContactMessage>("messages");
-    const initial = legacy && legacy.length > 0 ? legacy : [getDefaultWelcomeMessage()];
+    const initial = legacy && legacy.length > 0 ? legacy : [];
     try {
       await fs.mkdir(resolveLocalDataDir(), { recursive: true });
       await fs.writeFile(file, JSON.stringify(initial, null, 2), "utf-8");

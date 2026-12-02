@@ -366,16 +366,15 @@ export function SkillsImpactManager({
   };
 
   const handleAddMetric = () => {
-    const num = draftMetrics.length + 1;
     const key = `metric-${nextKeyId}`;
     setNextKeyId((n) => n + 1);
     setDraftMetrics((prev) => [
       ...prev,
       {
-        value: "100",
-        suffix: "%",
-        label: `Metric Counter ${String(num).padStart(2, "0")}`,
-        description: "Describe what this number proves.",
+        value: "",
+        suffix: "",
+        label: "",
+        description: "",
       },
     ]);
     setMetricIds((prev) => [...prev, key]);
@@ -616,7 +615,6 @@ export function SkillsImpactManager({
                         )
                       );
                     }}
-                    placeholder="e.g. Layer 01 / Foundation"
                     required
                     minLength={3}
                     maxLength={50}
@@ -636,7 +634,6 @@ export function SkillsImpactManager({
                         )
                       );
                     }}
-                    placeholder="e.g. Database & Data Architecture"
                     required
                     minLength={3}
                     maxLength={60}
@@ -661,7 +658,6 @@ export function SkillsImpactManager({
                       )
                     );
                   }}
-                  placeholder="Describe this technical architecture layer..."
                   rows={2}
                   required
                   minLength={10}
@@ -706,7 +702,6 @@ export function SkillsImpactManager({
                           index={skillIdx}
                           totalCount={category.skills.length}
                           value={skill.name}
-                          placeholder="e.g. PostgreSQL"
                           minLength={1}
                           maxLength={60}
                           forceTouched={forceTouched}
@@ -802,7 +797,6 @@ export function SkillsImpactManager({
                           }));
                         }
                       }}
-                      placeholder="e.g. Docker / Prisma ORM"
                       required={false}
                       minLength={1}
                       maxLength={60}
@@ -940,7 +934,6 @@ export function SkillsImpactManager({
                     maxLength={12}
                     mono
                     trimOnBlur={false}
-                    placeholder="e.g. $"
                     forceTouched={forceTouched}
                   />
 
@@ -962,7 +955,6 @@ export function SkillsImpactManager({
                     minLength={1}
                     maxLength={12}
                     mono
-                    placeholder="100"
                     inputClassName="font-bold text-(--text-accent)"
                     forceTouched={forceTouched}
                   />
@@ -990,7 +982,6 @@ export function SkillsImpactManager({
                     maxLength={12}
                     mono
                     trimOnBlur={false}
-                    placeholder="%, +, FPS"
                     forceTouched={forceTouched}
                   />
                 </div>
@@ -1006,7 +997,6 @@ export function SkillsImpactManager({
                       )
                     );
                   }}
-                  placeholder="e.g. Full-Stack Ownership"
                   required
                   minLength={3}
                   maxLength={60}
@@ -1030,7 +1020,6 @@ export function SkillsImpactManager({
                       )
                     );
                   }}
-                  placeholder="Explain what this metric proves about your engineering execution..."
                   rows={2}
                   required
                   minLength={10}
@@ -1074,7 +1063,6 @@ export function SkillsImpactManager({
                   [rule.key]: val,
                 }))
               }
-              placeholder={rule.placeholder}
               required
               minLength={rule.minLength}
               maxLength={rule.maxLength}

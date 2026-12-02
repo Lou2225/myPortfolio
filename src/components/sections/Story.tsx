@@ -1,4 +1,7 @@
+"use client";
+
 import { Pillar, Profile, SectionHeaders } from "@/types/portfolio";
+import { usePortfolio } from "@/context/PortfolioContext";
 import { calculateAge } from "@/lib/date";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import {
@@ -9,13 +12,32 @@ import {
 } from "@/components/ui/Typography";
 
 export interface StoryProps {
-  profile: Profile;
-  pillars: Pillar[];
-  sectionHeaders: SectionHeaders;
+  profile?: Profile;
+  pillars?: Pillar[];
+  sectionHeaders?: SectionHeaders;
 }
 
-export function Story({ profile, pillars, sectionHeaders }: StoryProps) {
+export function Story({
+  profile: propProfile,
+  pillars: propPillars,
+  sectionHeaders: propSectionHeaders,
+}: StoryProps) {
+  const portfolio = usePortfolio();
+  const profile = portfolio.profile ?? propProfile;
+  const pillars =
+    portfolio.pillars && portfolio.pillars.length > 0
+      ? portfolio.pillars
+      : propPillars ?? [];
+  const sectionHeaders = portfolio.sectionHeaders ?? propSectionHeaders;
   const displayAge = calculateAge(profile.birthDate) ?? profile.age;
+
+  if (
+    !profile.storyHeading &&
+    profile.storyBody.length === 0 &&
+    pillars.length === 0
+  ) {
+    return null;
+  }
 
   return (
     <section
