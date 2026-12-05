@@ -113,7 +113,7 @@ export function GitHubProofBar() {
 
         {snapshot.topLanguages.length > 0 && (
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
-            {snapshot.topLanguages.slice(0, 4).map((lang) => (
+            {snapshot.topLanguages.slice(0, 5).map((lang) => (
               <span
                 key={lang.name}
                 className="h-7 px-2.5 rounded-(--radius-control) bg-(--bg-surface-2) border border-(--border-subtle) text-[0.6875rem] font-mono text-(--text-secondary) inline-flex items-center justify-between sm:justify-center gap-1.5 whitespace-nowrap"

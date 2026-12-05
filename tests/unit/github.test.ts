@@ -139,4 +139,73 @@ describe("GitHub Engineering Proof Adapter (/api/github)", () => {
     expect(limited.configured).toBe(false);
     expect(limited.reason).toBe("github_upstream_http_403");
   });
+
+  it("aggregates multi-language byte breakdowns via per-repo languages_url and falls back cleanly on 403", async () => {
+    process.env.GITHUB_USERNAME = "lou-dev";
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/users/lou-dev")) {
+        return new Response(
+          JSON.stringify({
+            login: "lou-dev",
+            html_url: "https://github.com/lou-dev",
+            public_repos: 2,
+            followers: 5,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/users/lou-dev/repos")) {
+        return new Response(
+          JSON.stringify([
+            {
+              name: "portfolio",
+              html_url: "https://github.com/lou-dev/portfolio",
+              language: "TypeScript",
+              languages_url:
+                "https://api.github.com/repos/lou-dev/portfolio/languages",
+              stargazers_count: 5,
+              fork: false,
+              private: false,
+            },
+            {
+              name: "cafe-pos",
+              html_url: "https://github.com/lou-dev/cafe-pos",
+              language: "Blade",
+              languages_url:
+                "https://api.github.com/repos/lou-dev/cafe-pos/languages",
+              stargazers_count: 2,
+              fork: false,
+              private: false,
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/repos/lou-dev/portfolio/languages")) {
+        return new Response(
+          JSON.stringify({ TypeScript: 50000, CSS: 10000, JavaScript: 5000 }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/repos/lou-dev/cafe-pos/languages")) {
+        return new Response(
+          JSON.stringify({ Blade: 20000, PHP: 15000 }),
+          { status: 200 }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    const snapshot = await fetchGitHubSnapshot({ bypassCache: true });
+    expect(snapshot.configured).toBe(true);
+    expect(snapshot.topLanguages).toEqual([
+      { name: "TypeScript", count: 50000, pct: 50 },
+      { name: "Blade", count: 20000, pct: 20 },
+      { name: "PHP", count: 15000, pct: 15 },
+      { name: "CSS", count: 10000, pct: 10 },
+      { name: "JavaScript", count: 5000, pct: 5 },
+    ]);
+  });
 });

@@ -110,11 +110,29 @@ interface RawGitHubRepo {
   name?: string;
   html_url?: string;
   language?: string | null;
+  languages_url?: string;
   stargazers_count?: number;
   fork?: boolean;
   private?: boolean;
   pushed_at?: string;
   updated_at?: string;
+}
+
+const MAX_LANGUAGE_BREAKDOWN_REPOS = 12;
+
+function isSafeGitHubLanguagesUrl(raw?: string): raw is string {
+  if (!raw || typeof raw !== "string") return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname === "api.github.com" &&
+      parsed.pathname.startsWith("/repos/") &&
+      parsed.pathname.endsWith("/languages")
+    );
+  } catch {
+    return false;
+  }
 }
 
 function unconfiguredSnapshot(reason: string): GitHubSnapshot {
@@ -209,20 +227,81 @@ export async function fetchGitHubSnapshot(params?: {
       }
     }
 
-    const totalTagged = Array.from(langCounts.values()).reduce(
-      (sum, c) => sum + c,
+    // Aggregate per-repo language byte breakdowns from GitHub Linguist when available
+    // so secondary languages (CSS, JS, HTML, SQL, etc.) appear weighted by real code volume.
+    const langBytes = new Map<string, number>();
+    const reposWithLangUrls = ownPublicRepos
+      .filter((repo) => isSafeGitHubLanguagesUrl(repo.languages_url))
+      .slice(0, MAX_LANGUAGE_BREAKDOWN_REPOS);
+
+    if (reposWithLangUrls.length > 0) {
+      const langResults = await Promise.allSettled(
+        reposWithLangUrls.map(async (repo) => {
+          const res = await fetch(repo.languages_url as string, {
+            headers,
+            next: { revalidate: 3600 },
+            signal: AbortSignal.timeout(4000),
+          });
+          if (!res.ok) return null;
+          return (await res.json()) as Record<string, unknown>;
+        })
+      );
+
+      for (const result of langResults) {
+        if (result.status !== "fulfilled" || !result.value || typeof result.value !== "object") {
+          continue;
+        }
+        for (const [langName, rawBytes] of Object.entries(result.value)) {
+          const bytes = Number(rawBytes);
+          const cleanName = langName.trim();
+          if (cleanName && Number.isFinite(bytes) && bytes > 0) {
+            langBytes.set(cleanName, (langBytes.get(cleanName) || 0) + bytes);
+          }
+        }
+      }
+    }
+
+    const totalBytes = Array.from(langBytes.values()).reduce(
+      (sum, b) => sum + b,
       0
     );
-    const topLanguages: GitHubLanguageShare[] = Array.from(
-      langCounts.entries()
-    )
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 5)
-      .map(([name, count]) => ({
-        name,
-        count,
-        pct: totalTagged > 0 ? Math.round((count / totalTagged) * 100) : 0,
-      }));
+
+    let topLanguages: GitHubLanguageShare[];
+    if (totalBytes > 0) {
+      const sortedBytes = Array.from(langBytes.entries()).sort(
+        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+      );
+      const significant = sortedBytes
+        .map(([name, bytes]) => ({
+          name,
+          count: bytes,
+          pct: Math.round((bytes / totalBytes) * 100),
+        }))
+        .filter((entry) => entry.pct >= 1);
+
+      topLanguages = (
+        significant.length > 0
+          ? significant
+          : sortedBytes.map(([name, bytes]) => ({
+              name,
+              count: bytes,
+              pct: Math.max(1, Math.round((bytes / totalBytes) * 100)),
+            }))
+      ).slice(0, 5);
+    } else {
+      const totalTagged = Array.from(langCounts.values()).reduce(
+        (sum, c) => sum + c,
+        0
+      );
+      topLanguages = Array.from(langCounts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 5)
+        .map(([name, count]) => ({
+          name,
+          count,
+          pct: totalTagged > 0 ? Math.round((count / totalTagged) * 100) : 0,
+        }));
+    }
 
     const recentRepos: GitHubRepoSummary[] = ownPublicRepos
       .slice(0, 4)
