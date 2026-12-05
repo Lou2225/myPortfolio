@@ -53,7 +53,7 @@ const PROJECT_STEPS: readonly {
     shortCode: "02",
     shortTitle: "Media",
     heading: "02 · Showcase Media & Destination Links",
-    subtitle: "Screenshot Preview, Repo & Live Demo",
+    subtitle: "Screenshot Preview, Website, Repo & Live Demo",
   },
   {
     step: 2,
@@ -84,6 +84,7 @@ export function classifyProjectErrorStep(errorMessage: string): ProjectDetailSte
   }
   if (
     lower.includes("preview image") ||
+    lower.includes("website") ||
     lower.includes("github") ||
     lower.includes("live demo")
   ) {
@@ -318,6 +319,16 @@ export function ProjectDetailEditor({
       </div>
 
       <div className="xl:col-span-5 min-w-0 space-y-4">
+        <UrlField
+          id={`proj-${project.id}-website`}
+          label="Project Website URL (Optional)"
+          value={project.websiteUrl || ""}
+          onChange={(websiteUrl) => onUpdateField("websiteUrl", websiteUrl)}
+          required={false}
+          allowRelativePath={false}
+          forceTouched={forceTouched}
+        />
+
         <UrlField
           id={`proj-${project.id}-github`}
           label="GitHub Repository URL"

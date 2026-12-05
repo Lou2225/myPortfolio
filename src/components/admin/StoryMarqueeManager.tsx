@@ -28,6 +28,7 @@ import {
   useBrandPortalWorkspaceSync,
 } from "@/lib/brandPortalStatus";
 import { findDuplicateValues, swapArrayItem } from "@/lib/utils";
+import { calculateAge } from "@/lib/date";
 import { validateStoryDraft, validateSubject } from "@/lib/validation";
 import { useValidationFollower } from "@/lib/validationFollow";
 import { BookOpen, Plus } from "lucide-react";
@@ -68,6 +69,9 @@ interface StorySnapshot {
   storyEyebrow: string;
   storyHeading: string;
   storyBody: string[];
+  storyGraduationLabel: string;
+  storyFocusValue: string;
+  storyFocusLabel: string;
   pillars: Pillar[];
   marqueePrinciples: string[];
 }
@@ -77,6 +81,9 @@ function cloneStorySnapshot(snapshot: StorySnapshot): StorySnapshot {
     storyEyebrow: snapshot.storyEyebrow,
     storyHeading: snapshot.storyHeading,
     storyBody: [...snapshot.storyBody],
+    storyGraduationLabel: snapshot.storyGraduationLabel,
+    storyFocusValue: snapshot.storyFocusValue,
+    storyFocusLabel: snapshot.storyFocusLabel,
     pillars: snapshot.pillars.map((pillar) => ({ ...pillar })),
     marqueePrinciples: [...snapshot.marqueePrinciples],
   };
@@ -104,6 +111,9 @@ export function StoryMarqueeManager({
       storyEyebrow: initialEyebrow,
       storyHeading: profile.storyHeading,
       storyBody: profile.storyBody,
+      storyGraduationLabel: profile.storyGraduationLabel ?? "",
+      storyFocusValue: profile.storyFocusValue ?? "",
+      storyFocusLabel: profile.storyFocusLabel ?? "",
       pillars,
       marqueePrinciples,
     })
@@ -112,6 +122,15 @@ export function StoryMarqueeManager({
   const [storyEyebrow, setStoryEyebrow] = useState(savedBaseline.storyEyebrow);
   const [storyHeading, setStoryHeading] = useState(savedBaseline.storyHeading);
   const [storyBody, setStoryBody] = useState<string[]>(savedBaseline.storyBody);
+  const [storyGraduationLabel, setStoryGraduationLabel] = useState(
+    savedBaseline.storyGraduationLabel
+  );
+  const [storyFocusValue, setStoryFocusValue] = useState(
+    savedBaseline.storyFocusValue
+  );
+  const [storyFocusLabel, setStoryFocusLabel] = useState(
+    savedBaseline.storyFocusLabel
+  );
   const [draftPillars, setDraftPillars] = useState<Pillar[]>(
     savedBaseline.pillars
   );
@@ -152,10 +171,22 @@ export function StoryMarqueeManager({
         storyEyebrow,
         storyHeading,
         storyBody,
+        storyGraduationLabel,
+        storyFocusValue,
+        storyFocusLabel,
         pillars: draftPillars,
         marqueePrinciples: draftMarquee,
       }),
-    [storyEyebrow, storyHeading, storyBody, draftPillars, draftMarquee]
+    [
+      storyEyebrow,
+      storyHeading,
+      storyBody,
+      storyGraduationLabel,
+      storyFocusValue,
+      storyFocusLabel,
+      draftPillars,
+      draftMarquee,
+    ]
   );
 
   const hasUnsavedChanges = currentSignature !== savedSignature;
@@ -166,10 +197,22 @@ export function StoryMarqueeManager({
         storyEyebrow,
         storyHeading,
         storyBody,
+        storyGraduationLabel,
+        storyFocusValue,
+        storyFocusLabel,
         pillars: draftPillars,
         marqueePrinciples: draftMarquee,
       }),
-    [storyEyebrow, storyHeading, storyBody, draftPillars, draftMarquee]
+    [
+      storyEyebrow,
+      storyHeading,
+      storyBody,
+      storyGraduationLabel,
+      storyFocusValue,
+      storyFocusLabel,
+      draftPillars,
+      draftMarquee,
+    ]
   );
 
   const liveErrorsCount = liveValidation.errors.length;
@@ -358,6 +401,9 @@ export function StoryMarqueeManager({
         setStoryEyebrow(restored.storyEyebrow);
         setStoryHeading(restored.storyHeading);
         setStoryBody(restored.storyBody);
+        setStoryGraduationLabel(restored.storyGraduationLabel);
+        setStoryFocusValue(restored.storyFocusValue);
+        setStoryFocusLabel(restored.storyFocusLabel);
         setDraftPillars(restored.pillars);
         setDraftMarquee(restored.marqueePrinciples);
         setStoryIds(restored.storyBody.map((_, i) => `story-r${seq}-${i}`));
@@ -394,6 +440,9 @@ export function StoryMarqueeManager({
       storyEyebrow: storyEyebrow.trim(),
       storyHeading: storyHeading.trim(),
       storyBody: storyBody.map((item) => item.trim()),
+      storyGraduationLabel: storyGraduationLabel.trim(),
+      storyFocusValue: storyFocusValue.trim(),
+      storyFocusLabel: storyFocusLabel.trim(),
       pillars: draftPillars.map((pillar) => ({
         number: pillar.number.trim(),
         title: pillar.title.trim(),
@@ -416,6 +465,9 @@ export function StoryMarqueeManager({
           ...profile,
           storyHeading: cleanedSnapshot.storyHeading,
           storyBody: cleanedSnapshot.storyBody,
+          storyGraduationLabel: cleanedSnapshot.storyGraduationLabel,
+          storyFocusValue: cleanedSnapshot.storyFocusValue,
+          storyFocusLabel: cleanedSnapshot.storyFocusLabel,
         },
         sectionHeaders: {
           ...sectionHeaders,
@@ -429,6 +481,9 @@ export function StoryMarqueeManager({
       setStoryEyebrow(cloned.storyEyebrow);
       setStoryHeading(cloned.storyHeading);
       setStoryBody(cloned.storyBody);
+      setStoryGraduationLabel(cloned.storyGraduationLabel);
+      setStoryFocusValue(cloned.storyFocusValue);
+      setStoryFocusLabel(cloned.storyFocusLabel);
       setDraftPillars(cloned.pillars);
       setDraftMarquee(cloned.marqueePrinciples);
       setSavedBaseline(cloned);
@@ -591,6 +646,89 @@ export function StoryMarqueeManager({
               />
             </div>
           ))}
+        </div>
+
+        {/* Story Quick-Facts 3-Column Strip Configuration */}
+        <div className="pt-4 border-t border-(--border-subtle) space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            <span className="text-xs font-mono uppercase tracking-[0.16em] text-(--text-primary) font-semibold">
+              Story Quick-Facts Strip
+            </span>
+            <span className="text-[11px] font-mono text-(--text-muted)">
+              Age &amp; Graduation Year sync automatically from Profile &amp; Hero
+            </span>
+          </div>
+
+          {/* Live 3-Column Strip Preview */}
+          <div className="py-3.5 border-y border-(--border-subtle) bg-(--bg-surface-2)/50 rounded-(--radius-control) grid grid-cols-3 divide-x divide-(--border-subtle) text-center">
+            <div className="px-2">
+              <span className="font-display text-lg sm:text-xl text-(--text-primary) block leading-tight">
+                {calculateAge(profile.birthDate) ?? profile.age}
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-(--text-muted) block mt-0.5">
+                Age
+              </span>
+            </div>
+            <div className="px-2">
+              <span className="font-display text-lg sm:text-xl text-(--text-primary) block leading-tight">
+                {profile.education.graduationYear}
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-(--text-muted) block mt-0.5 truncate">
+                {storyGraduationLabel.trim() ||
+                  profile.education.status?.trim() ||
+                  "Graduating"}
+              </span>
+            </div>
+            <div className="px-2">
+              <span className="font-display text-lg sm:text-xl text-(--text-accent) block leading-tight truncate">
+                {storyFocusValue.trim() || "Full-Stack"}
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-(--text-muted) block mt-0.5 truncate">
+                {storyFocusLabel.trim() || "Focus"}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+            <TextField
+              id="story-graduation-label"
+              label="Graduation Stat Label"
+              value={storyGraduationLabel}
+              onChange={setStoryGraduationLabel}
+              required={false}
+              minLength={2}
+              maxLength={32}
+              showCounter
+              forceTouched={forceTouched}
+              hint="Shown under Graduation Year. Leave blank to use Academic Status."
+            />
+
+            <TextField
+              id="story-focus-value"
+              label="Focus Stat Value"
+              value={storyFocusValue}
+              onChange={setStoryFocusValue}
+              required={false}
+              minLength={2}
+              maxLength={32}
+              showCounter
+              forceTouched={forceTouched}
+              hint="Accent headline in the 3rd stat column."
+            />
+
+            <TextField
+              id="story-focus-label"
+              label="Focus Stat Label"
+              value={storyFocusLabel}
+              onChange={setStoryFocusLabel}
+              required={false}
+              minLength={2}
+              maxLength={32}
+              showCounter
+              forceTouched={forceTouched}
+              hint="Caption beneath the 3rd stat column."
+            />
+          </div>
         </div>
       </div>
   );

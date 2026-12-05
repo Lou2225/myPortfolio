@@ -300,7 +300,7 @@ export function Certificates({
             <span className="text-(--text-muted)">/</span>
             <span>{String(total).padStart(2, "0")}</span>
             <span className="hidden sm:inline uppercase tracking-widest text-[10px] text-(--text-muted) ml-1.5">
-              · Official Credentials
+              · Credentials
             </span>
           </div>
 

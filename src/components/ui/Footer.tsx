@@ -164,7 +164,7 @@ export function Footer() {
                 </button>
               )}
             <MonoLabel tone="muted" className="text-[0.5625rem] sm:text-[0.625rem]">
-              All Rights Reserved · Class of {profile.education.graduationYear}
+              {sectionHeaders.footerCopyrightNote?.trim() || "All Rights Reserved"}
             </MonoLabel>
           </div>
         </div>

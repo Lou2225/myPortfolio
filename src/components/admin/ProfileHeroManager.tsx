@@ -573,15 +573,30 @@ export function ProfileHeroManager({
         </div>
 
         <div className="pt-3.5 sm:pt-4 border-t border-(--border-subtle)/60 space-y-4 sm:space-y-5">
-          <TextField
-            label="Primary Headline"
-            value={draft.headline}
-            onChange={(headline) => setDraft({ ...draft, headline })}
-            minLength={4}
-            maxLength={120}
-            showCounter
-            forceTouched={forceTouched}
-          />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+            <TextField
+              label="Primary Headline"
+              value={draft.headline}
+              onChange={(headline) => setDraft({ ...draft, headline })}
+              minLength={4}
+              maxLength={120}
+              showCounter
+              forceTouched={forceTouched}
+            />
+
+            <TextField
+              label="Hero Top Eyebrow (Optional)"
+              value={draft.heroEyebrow ?? ""}
+              onChange={(heroEyebrow) => setDraft({ ...draft, heroEyebrow })}
+              required={false}
+              minLength={2}
+              maxLength={90}
+              mono
+              showCounter
+              forceTouched={forceTouched}
+              hint="Leave blank to auto-compose from Graduation Year & Degree."
+            />
+          </div>
 
           <MessageField
             label="Hero Bio Pitch"

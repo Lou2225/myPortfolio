@@ -2,8 +2,7 @@ import { getPortfolioContent } from "@/lib/db";
 import { createSocialPreviewImage } from "@/lib/ogPreview";
 
 export const dynamic = "force-dynamic";
-export const alt =
-  "Lou Diamond Lava Valdellon — Full-Stack Developer & Business Analytics Portfolio";
+export const alt = "Portfolio Showcase";
 export const size = {
   width: 1200,
   height: 630,

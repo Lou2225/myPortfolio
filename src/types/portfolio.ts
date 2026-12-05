@@ -41,6 +41,7 @@ export interface Profile {
     status: string;
   };
   headline: string;
+  heroEyebrow?: string;
   roles: string[];
   bio: string;
   heroCtaPrimary: string;
@@ -48,6 +49,9 @@ export interface Profile {
   heroScrollCue: string;
   storyHeading: string;
   storyBody: string[];
+  storyGraduationLabel?: string;
+  storyFocusValue?: string;
+  storyFocusLabel?: string;
   contact: {
     email: string;
     github: string;
@@ -71,12 +75,16 @@ export interface SectionHeaders {
   projectsCounterLabel: string;
   impactEyebrow: string;
   impactHeading: string;
+  githubActivityTitle?: string;
+  githubProfileButtonLabel?: string;
   contactEyebrow: string;
   contactHeading: string;
   contactSubtitle: string;
   contactFormTitle: string;
   contactFormSubtitle: string;
+  contactLocationNote?: string;
   footerTagline: string;
+  footerCopyrightNote?: string;
 }
 
 export type CertificateCategory =
@@ -117,6 +125,7 @@ export interface Project {
   stack: string[];
   image: string;
   metrics: string;
+  websiteUrl?: string;
   githubUrl?: string;
   liveUrl?: string;
   featured: boolean;
@@ -125,7 +134,7 @@ export interface Project {
 
 export interface SkillItem {
   name: string;
-  level: string;
+  level?: string;
   highlight?: boolean;
 }
 
@@ -143,7 +152,19 @@ export interface Pillar {
   description: string;
 }
 
+export type MetricCardType = "counter" | "text" | "live";
+
+export type MetricLiveSource =
+  | "projects"
+  | "certificates"
+  | "skills"
+  | "github_repos"
+  | "github_stars"
+  | "github_followers";
+
 export interface Metric {
+  cardType?: MetricCardType;
+  liveSource?: MetricLiveSource;
   value: string;
   prefix?: string;
   suffix?: string;

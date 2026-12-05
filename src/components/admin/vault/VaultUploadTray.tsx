@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import type { VaultCategory, VaultDocument } from "@/types/vault";
+import { ScrollArea } from "@/components/ui/ScrollArea";
 import {
   formatVaultBytes,
   resolveVaultFileKind,
@@ -78,6 +80,8 @@ function renderUploadFileIcon(item: VaultUploadItem) {
   }
 }
 
+const emptySubscribe = () => () => {};
+
 export function VaultUploadTray({
   items,
   onRetry,
@@ -86,8 +90,13 @@ export function VaultUploadTray({
   onClearAll,
 }: VaultUploadTrayProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  if (items.length === 0) return null;
+  if (!isClient || items.length === 0) return null;
 
   const activeItems = items.filter(
     (i) =>
@@ -118,11 +127,11 @@ export function VaultUploadTray({
         ? `${errorCount} upload${errorCount === 1 ? "" : "s"} failed`
         : `${doneCount} upload${doneCount === 1 ? "" : "s"} complete`;
 
-  return (
+  return createPortal(
     <aside
       aria-label="Vault upload progress"
       aria-live="polite"
-      className="fixed bottom-20 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-96 z-90 bg-(--bg-surface-elevated) border border-(--border-strong) rounded-(--radius-card) shadow-2xl overflow-hidden"
+      className="fixed bottom-22 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-96 md:bottom-6 md:right-24 z-90 bg-(--bg-surface-elevated) border border-(--border-strong) rounded-(--radius-card) shadow-2xl overflow-hidden"
     >
       {/* Google Drive-style Tray Header */}
       <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-(--bg-surface-2) border-b border-(--border-subtle)">
@@ -196,9 +205,11 @@ export function VaultUploadTray({
 
       {/* Per-File Upload List */}
       {!collapsed && (
-        <div
-          data-lenis-prevent
-          className="max-h-72 overflow-y-auto overscroll-contain divide-y divide-(--border-subtle)/60"
+        <ScrollArea
+          maxHeight={288}
+          fadeEdges={false}
+          scrollbarVariant="accent"
+          viewportClassName="overscroll-contain divide-y divide-(--border-subtle)/60 pr-0"
         >
           {items.map((item) => {
             const isWorking =
@@ -320,8 +331,9 @@ export function VaultUploadTray({
               </div>
             );
           })}
-        </div>
+        </ScrollArea>
       )}
-    </aside>
+    </aside>,
+    document.body
   );
 }

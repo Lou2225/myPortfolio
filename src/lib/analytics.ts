@@ -597,14 +597,17 @@ function parseProjectTarget(rawTarget: string): {
   channel: "demo" | "github" | "other";
 } {
   const trimmed = rawTarget.trim();
-  const match = trimmed.match(/^(.*?)\s*\((Live Demo|GitHub|Case Study)\)$/i);
+  const match = trimmed.match(
+    /^(.*?)\s*\((Live Demo|Website|GitHub|Case Study)\)$/i
+  );
   if (!match) {
     return { title: trimmed || "Unspecified Project", channel: "other" };
   }
+  const lowered = match[2].toLowerCase();
   const channel =
-    match[2].toLowerCase() === "live demo"
+    lowered === "live demo" || lowered === "website"
       ? "demo"
-      : match[2].toLowerCase() === "github"
+      : lowered === "github"
         ? "github"
         : "other";
   return {

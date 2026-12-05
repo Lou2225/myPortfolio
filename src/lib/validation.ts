@@ -260,6 +260,30 @@ export function validateProfileDraft(
       maxLength: 80,
       required: true,
     }),
+    validateSubject(profile.storyGraduationLabel || "", {
+      label: "Graduation Stat Label",
+      minLength: 2,
+      maxLength: 32,
+      required: false,
+    }),
+    validateSubject(profile.storyFocusValue || "", {
+      label: "Focus Stat Value",
+      minLength: 2,
+      maxLength: 32,
+      required: false,
+    }),
+    validateSubject(profile.storyFocusLabel || "", {
+      label: "Focus Stat Label",
+      minLength: 2,
+      maxLength: 32,
+      required: false,
+    }),
+    validateSubject(profile.heroEyebrow || "", {
+      label: "Hero Top Eyebrow",
+      minLength: 2,
+      maxLength: 90,
+      required: false,
+    }),
   ];
 
   const errors: string[] = [];
@@ -301,6 +325,9 @@ export interface StoryDraftInput {
   storyEyebrow: string;
   storyHeading: string;
   storyBody: string[];
+  storyGraduationLabel?: string;
+  storyFocusValue?: string;
+  storyFocusLabel?: string;
   pillars: Pillar[];
   marqueePrinciples: string[];
 }
@@ -329,6 +356,22 @@ export function validateStoryDraft(draft: StoryDraftInput): {
   });
   if (!headingCheck.valid && headingCheck.error) {
     errors.push(headingCheck.error);
+  }
+
+  for (const [val, label] of [
+    [draft.storyGraduationLabel || "", "Graduation Stat Label"],
+    [draft.storyFocusValue || "", "Focus Stat Value"],
+    [draft.storyFocusLabel || "", "Focus Stat Label"],
+  ] as const) {
+    const statCheck = validateSubject(val, {
+      label,
+      minLength: 2,
+      maxLength: 32,
+      required: false,
+    });
+    if (!statCheck.valid && statCheck.error) {
+      errors.push(statCheck.error);
+    }
   }
 
   if (!Array.isArray(draft.storyBody) || draft.storyBody.length === 0) {
@@ -453,19 +496,32 @@ export function validateSkillName(
 
 export function validateMetricValue(
   value: string,
-  label = "Metric Value"
+  label = "Metric Value",
+  cardType?: Metric["cardType"]
 ): ValidationResult {
+  if (cardType === "live") {
+    return { valid: true };
+  }
   const trimmed = value.trim();
   if (!trimmed) {
     return { valid: false, error: `${label} is required.` };
   }
-  if (trimmed.length > 12) {
-    return { valid: false, error: `${label} must be 12 characters or fewer.` };
+  if (cardType === "text") {
+    if (trimmed.length > 24) {
+      return {
+        valid: false,
+        error: `${label} must be 24 characters or fewer.`,
+      };
+    }
+    return { valid: true };
   }
-  if (!/\d/.test(trimmed) || !/^[\d.,\-–\s]+$/.test(trimmed)) {
+  if (trimmed.length > 16) {
+    return { valid: false, error: `${label} must be 16 characters or fewer.` };
+  }
+  if (!/\d/.test(trimmed) || !/^[\d.,\-–/\s]+$/.test(trimmed)) {
     return {
       valid: false,
-      error: `${label} must be a number or range (e.g. 100 or 60-120).`,
+      error: `${label} must be a number, range, or ratio (or switch card type to Text / Range).`,
     };
   }
   return { valid: true };
@@ -484,125 +540,216 @@ export function validateMetricAffix(
   return { valid: true };
 }
 
+export type SectionHeaderGroupId =
+  | "skills"
+  | "certificates"
+  | "projects"
+  | "impact"
+  | "contact"
+  | "footer";
+
 export interface SectionHeaderFieldRule {
   key: keyof SectionHeaders;
+  group: SectionHeaderGroupId;
   label: string;
   minLength: number;
   maxLength: number;
-  placeholder: string;
+  required?: boolean;
+  multiline?: boolean;
   mono?: boolean;
+  hint?: string;
 }
 
 export const SECTION_HEADER_FIELD_RULES: readonly SectionHeaderFieldRule[] = [
+  // CH // 02 · Skills
   {
     key: "skillsEyebrow",
+    group: "skills",
     label: "Skills Section Eyebrow",
     minLength: 3,
-    maxLength: 60,
-    placeholder: "CH // 02 · Full-Stack Capabilities",
+    maxLength: 80,
+    required: true,
     mono: true,
   },
   {
     key: "skillsHeading",
+    group: "skills",
     label: "Skills Main Heading",
     minLength: 4,
-    maxLength: 100,
-    placeholder: "THE FOUR SYSTEM LAYERS.",
+    maxLength: 120,
+    required: true,
   },
   {
     key: "skillsSubtitle",
+    group: "skills",
     label: "Skills Subtitle",
     minLength: 10,
-    maxLength: 220,
-    placeholder: "Bridging database infrastructure with modern engineering...",
+    maxLength: 260,
+    required: true,
+    multiline: true,
   },
+  // CH // 03 · Certificates
   {
     key: "certificatesEyebrow",
+    group: "certificates",
     label: "Certificates Section Eyebrow",
     minLength: 3,
-    maxLength: 60,
-    placeholder: "CH // 03 · Certified Competence",
+    maxLength: 80,
+    required: false,
     mono: true,
   },
   {
     key: "certificatesHeading",
+    group: "certificates",
     label: "Certificates Main Heading",
     minLength: 4,
-    maxLength: 100,
-    placeholder: "CREDENTIALS & RECOGNITIONS.",
+    maxLength: 120,
+    required: false,
   },
   {
     key: "certificatesSubtitle",
+    group: "certificates",
     label: "Certificates Subtitle",
     minLength: 10,
-    maxLength: 220,
-    placeholder: "Academic honors, applied business analytics credentials, and verified engineering certifications.",
+    maxLength: 260,
+    required: false,
+    multiline: true,
   },
+  // CH // 04 · Projects
   {
     key: "projectsEyebrow",
+    group: "projects",
     label: "Projects Section Eyebrow",
     minLength: 3,
-    maxLength: 60,
-    placeholder: "CH // 03 · Selected Work",
+    maxLength: 80,
+    required: true,
     mono: true,
   },
   {
     key: "projectsHeading",
+    group: "projects",
     label: "Projects Main Heading",
     minLength: 4,
-    maxLength: 100,
-    placeholder: "SYSTEMS ENGINEERED END-TO-END.",
+    maxLength: 120,
+    required: true,
   },
   {
     key: "projectsCounterLabel",
+    group: "projects",
     label: "Projects Counter Label",
     minLength: 3,
-    maxLength: 40,
-    placeholder: "Featured Systems",
+    maxLength: 60,
+    required: true,
   },
+  // CH // 05 · Impact & Live GitHub Activity
   {
     key: "impactEyebrow",
+    group: "impact",
     label: "Impact Section Eyebrow",
     minLength: 3,
-    maxLength: 60,
-    placeholder: "CH // 04 · By The Numbers",
+    maxLength: 80,
+    required: true,
     mono: true,
   },
   {
     key: "impactHeading",
+    group: "impact",
     label: "Impact Main Heading",
     minLength: 4,
-    maxLength: 100,
-    placeholder: "MEASURED COMMITMENT.",
+    maxLength: 120,
+    required: true,
   },
   {
+    key: "githubActivityTitle",
+    group: "impact",
+    label: "Live GitHub Activity Label",
+    minLength: 2,
+    maxLength: 80,
+    required: false,
+    mono: true,
+    hint: "Caption above your @username in the GitHub Activity bar.",
+  },
+  {
+    key: "githubProfileButtonLabel",
+    group: "impact",
+    label: "GitHub Profile Button Text",
+    minLength: 2,
+    maxLength: 40,
+    required: false,
+    hint: "Button label linking out to your GitHub profile.",
+  },
+  // CH // 06 · Contact & Direct Form
+  {
     key: "contactEyebrow",
+    group: "contact",
     label: "Contact Section Eyebrow",
     minLength: 3,
-    maxLength: 60,
-    placeholder: "CH // 05 · Initiate Collaboration",
+    maxLength: 80,
+    required: true,
     mono: true,
   },
   {
     key: "contactHeading",
+    group: "contact",
     label: "Contact Main Heading",
     minLength: 6,
-    maxLength: 120,
-    placeholder: "HAVE A SYSTEM TO BUILD OR A TEAM TO GROW?",
+    maxLength: 140,
+    required: true,
   },
   {
     key: "contactSubtitle",
+    group: "contact",
     label: "Contact Subtitle",
     minLength: 15,
-    maxLength: 320,
-    placeholder: "Graduating BSIT Business Analytics major seeking roles...",
+    maxLength: 360,
+    required: true,
+    multiline: true,
   },
   {
+    key: "contactFormTitle",
+    group: "contact",
+    label: "Contact Form Heading",
+    minLength: 3,
+    maxLength: 120,
+    required: false,
+    hint: "Title beside the contact form (replaces Direct In-Site Dispatch).",
+  },
+  {
+    key: "contactFormSubtitle",
+    group: "contact",
+    label: "Contact Form Description",
+    minLength: 10,
+    maxLength: 360,
+    required: false,
+    multiline: true,
+    hint: "Description displayed directly under the Contact Form Heading.",
+  },
+  {
+    key: "contactLocationNote",
+    group: "contact",
+    label: "Location Work-Mode Note (Optional)",
+    minLength: 2,
+    maxLength: 80,
+    required: false,
+    hint: "Optional note appended after your city/location (leave blank to show only your location).",
+  },
+  // Footer
+  {
     key: "footerTagline",
+    group: "footer",
     label: "Footer Tagline",
     minLength: 6,
-    maxLength: 100,
-    placeholder: "Full-Stack Developer · BSIT Business Analytics",
+    maxLength: 140,
+    required: true,
+  },
+  {
+    key: "footerCopyrightNote",
+    group: "footer",
+    label: "Footer Copyright Suffix (Optional)",
+    minLength: 2,
+    maxLength: 80,
+    required: false,
+    hint: "Shown on the bottom-right footer bar (defaults to All Rights Reserved).",
   },
 ] as const;
 
@@ -703,7 +850,8 @@ export function validateSkillsImpactDraft(draft: SkillsImpactDraftInput): {
 
       const valueCheck = validateMetricValue(
         metric.value,
-        `Counter #${idx + 1} Value`
+        `Counter #${idx + 1} Value`,
+        metric.cardType
       );
       if (!valueCheck.valid && valueCheck.error) {
         errors.push(valueCheck.error);
@@ -746,12 +894,16 @@ export function validateSkillsImpactDraft(draft: SkillsImpactDraftInput): {
   }
 
   for (const rule of SECTION_HEADER_FIELD_RULES) {
-    const check = validateSubject(draft.sectionHeaders[rule.key] || "", {
+    const val = draft.sectionHeaders[rule.key] || "";
+    const opts = {
       label: rule.label,
       minLength: rule.minLength,
       maxLength: rule.maxLength,
-      required: true,
-    });
+      required: rule.required !== false,
+    };
+    const check = rule.multiline
+      ? validateMessage(val, opts)
+      : validateSubject(val, opts);
     if (!check.valid && check.error) {
       errors.push(check.error);
     }
@@ -845,6 +997,11 @@ function validateProjectItem(
       minLength: 15,
       maxLength: 400,
       required: true,
+    }),
+    validateUrl(project.websiteUrl || "", {
+      label: `${prefix} Project Website URL`,
+      required: false,
+      allowRelativePath: false,
     }),
     validateUrl(project.githubUrl || "", {
       label: `${prefix} GitHub Repository URL`,
@@ -1176,6 +1333,7 @@ const restoreProfileSchema = z.object({
     status: z.string().max(120),
   }),
   headline: z.string().min(2).max(200),
+  heroEyebrow: z.string().max(120).optional(),
   roles: z.array(z.string().max(100)).min(1).max(20),
   bio: z.string().min(2).max(2000),
   heroCtaPrimary: z.string().max(80),
@@ -1183,6 +1341,9 @@ const restoreProfileSchema = z.object({
   heroScrollCue: z.string().max(80),
   storyHeading: z.string().max(200),
   storyBody: z.array(z.string().max(2000)).max(20),
+  storyGraduationLabel: z.string().max(40).optional(),
+  storyFocusValue: z.string().max(40).optional(),
+  storyFocusLabel: z.string().max(40).optional(),
   contact: z.object({
     email: z.string().max(254),
     github: safeHttpOnlyUrl(300),
@@ -1198,17 +1359,24 @@ export const restoreSectionHeadersSchema = z.object({
   skillsEyebrow: z.string().max(200),
   skillsHeading: z.string().max(240),
   skillsSubtitle: z.string().max(500),
+  certificatesEyebrow: z.string().max(200).optional(),
+  certificatesHeading: z.string().max(240).optional(),
+  certificatesSubtitle: z.string().max(500).optional(),
   projectsEyebrow: z.string().max(200),
   projectsHeading: z.string().max(240),
   projectsCounterLabel: z.string().max(160),
   impactEyebrow: z.string().max(200),
   impactHeading: z.string().max(240),
+  githubActivityTitle: z.string().max(120).optional(),
+  githubProfileButtonLabel: z.string().max(80).optional(),
   contactEyebrow: z.string().max(200),
   contactHeading: z.string().max(240),
   contactSubtitle: z.string().max(600),
   contactFormTitle: z.string().max(200),
   contactFormSubtitle: z.string().max(500),
+  contactLocationNote: z.string().max(120).optional(),
   footerTagline: z.string().max(300),
+  footerCopyrightNote: z.string().max(120).optional(),
 });
 
 export const restoreMarqueePrinciplesSchema = z.array(z.string().max(160)).max(40);
@@ -1234,7 +1402,7 @@ export const restoreSkillsSchema = z
         .array(
           z.object({
             name: z.string().max(100),
-            level: z.string().max(60),
+            level: z.string().max(60).optional().default(""),
             highlight: z.boolean().optional(),
           })
         )
@@ -1258,6 +1426,7 @@ export const restoreProjectsSchema = z
       stack: z.array(z.string().max(80)).max(30),
       image: safeRelativeOrHttpUrl(600),
       metrics: z.string().max(300),
+      websiteUrl: safeHttpOnlyUrl(400).optional(),
       githubUrl: safeHttpOnlyUrl(400).optional(),
       liveUrl: safeHttpOnlyUrl(400).optional(),
       featured: z.boolean(),
@@ -1269,6 +1438,17 @@ export const restoreProjectsSchema = z
 export const restoreImpactMetricsSchema = z
   .array(
     z.object({
+      cardType: z.enum(["counter", "text", "live"]).optional(),
+      liveSource: z
+        .enum([
+          "projects",
+          "certificates",
+          "skills",
+          "github_repos",
+          "github_stars",
+          "github_followers",
+        ])
+        .optional(),
       value: z.string().max(32),
       prefix: z.string().max(24).optional(),
       suffix: z.string().max(24).optional(),

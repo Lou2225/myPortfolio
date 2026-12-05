@@ -79,6 +79,7 @@ function buildProjectsSignature(items: Project[]): string {
       stack: item.stack,
       image: item.image,
       metrics: item.metrics,
+      websiteUrl: (item.websiteUrl || "").trim(),
       githubUrl: (item.githubUrl || "").trim(),
       liveUrl: (item.liveUrl || "").trim(),
       featured: Boolean(item.featured),
@@ -411,6 +412,7 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
       solution: "",
       stack: [],
       image: "",
+      websiteUrl: "",
       githubUrl: "",
       liveUrl: "",
       featured: false,
@@ -527,6 +529,7 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
           resolvedImage = await uploadImageToAdminApi(stagedFile, "projects");
         }
 
+        const trimmedWebsite = (project.websiteUrl || "").trim();
         const trimmedGithub = (project.githubUrl || "").trim();
         const trimmedLive = (project.liveUrl || "").trim();
 
@@ -543,6 +546,7 @@ export function ProjectsManager({ projects, onSave }: ProjectsManagerProps) {
           solution: project.solution.trim(),
           stack: project.stack.map((tech) => tech.trim()).filter(Boolean),
           image: resolvedImage,
+          websiteUrl: trimmedWebsite || undefined,
           githubUrl: trimmedGithub || undefined,
           liveUrl: trimmedLive || undefined,
           featured: Boolean(project.featured),

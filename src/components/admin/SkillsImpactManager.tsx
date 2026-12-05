@@ -1,7 +1,15 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Metric, SectionHeaders, SkillCategory } from "@/types/portfolio";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Metric,
+  MetricLiveSource,
+  SectionHeaders,
+  SkillCategory,
+} from "@/types/portfolio";
+import { queryKeys } from "@/lib/queryClient";
+import { fetchPublicGitHubSnapshot } from "@/components/sections/GitHubProofBar";
 import { Button } from "@/components/ui/Button";
 import {
   FieldSlotButton,
@@ -18,11 +26,15 @@ import {
   useStepNavigation,
 } from "@/components/admin/AdminMobileStepView";
 import { SortableTextRow } from "@/components/admin/SortableTextRow";
+import {
+  ImpactMetricCardEditor,
+  resolveMetricCardType,
+} from "@/components/admin/skills/ImpactMetricCardEditor";
+import { SectionHeadersEditor } from "@/components/admin/skills/SectionHeadersEditor";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { InfoTooltip } from "@/components/ui/Tooltip";
-import { AnimatedCounter } from "@/components/motion/AdminMotion";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import {
   isNetworkOffline,
@@ -36,8 +48,6 @@ import {
 import { findDuplicateValues, swapArrayItem } from "@/lib/utils";
 import {
   SECTION_HEADER_FIELD_RULES,
-  validateMetricAffix,
-  validateMetricValue,
   validateSkillName,
   validateSkillsImpactDraft,
 } from "@/lib/validation";
@@ -89,6 +99,8 @@ interface SkillsImpactManagerProps {
   skills: SkillCategory[];
   impactMetrics: Metric[];
   sectionHeaders: SectionHeaders;
+  publishedProjectsCount?: number;
+  publishedCertificatesCount?: number;
   onSave: (payload: {
     skills: SkillCategory[];
     impactMetrics: Metric[];
@@ -130,6 +142,8 @@ export function SkillsImpactManager({
   skills,
   impactMetrics,
   sectionHeaders,
+  publishedProjectsCount = 0,
+  publishedCertificatesCount = 0,
   onSave,
 }: SkillsImpactManagerProps) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -138,6 +152,14 @@ export function SkillsImpactManager({
   const { activeStep, stepDirection, switchStep } =
     useStepNavigation<SkillsStep>(0);
   const { followFirstInvalid, followNextInvalid } = useValidationFollower();
+
+  const { data: githubSnapshot = null } = useQuery({
+    queryKey: queryKeys.publicGithub,
+    queryFn: fetchPublicGitHubSnapshot,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   const [savedBaseline, setSavedBaseline] = useState<SkillsImpactSnapshot>(() =>
     cloneSkillsImpactSnapshot({ skills, impactMetrics, sectionHeaders })
@@ -246,6 +268,23 @@ export function SkillsImpactManager({
     [draftMetrics]
   );
 
+  const livePreviewCounts = useMemo<Partial<Record<MetricLiveSource, number>>>(
+    () => ({
+      projects: publishedProjectsCount,
+      certificates: publishedCertificatesCount,
+      skills: draftSkills.reduce((sum, cat) => sum + cat.skills.length, 0),
+      github_repos: githubSnapshot?.publicRepos ?? 0,
+      github_stars: githubSnapshot?.totalStars ?? 0,
+      github_followers: githubSnapshot?.followers ?? 0,
+    }),
+    [
+      publishedProjectsCount,
+      publishedCertificatesCount,
+      draftSkills,
+      githubSnapshot,
+    ]
+  );
+
   const handleMoveCategory = (catIdx: number, direction: -1 | 1) => {
     setDraftSkills((prev) => swapArrayItem(prev, catIdx, direction));
   };
@@ -284,7 +323,7 @@ export function SkillsImpactManager({
         ...next[catIdx],
         skills: [
           ...next[catIdx].skills,
-          { name: raw, level: "Core", highlight: false },
+          { name: raw, level: "", highlight: false },
         ],
       };
       return next;
@@ -371,6 +410,7 @@ export function SkillsImpactManager({
     setDraftMetrics((prev) => [
       ...prev,
       {
+        cardType: "counter",
         value: "",
         suffix: "",
         label: "",
@@ -453,15 +493,23 @@ export function SkillsImpactManager({
         skills: category.skills.map((skill) => ({
           ...skill,
           name: skill.name.trim(),
+          level: "",
         })),
       })),
-      impactMetrics: draftMetrics.map((metric) => ({
-        value: metric.value.trim(),
-        ...(metric.prefix?.trim() ? { prefix: metric.prefix } : {}),
-        ...(metric.suffix?.trim() ? { suffix: metric.suffix } : {}),
-        label: metric.label.trim(),
-        description: metric.description.trim(),
-      })),
+      impactMetrics: draftMetrics.map((metric) => {
+        const cardType = resolveMetricCardType(metric);
+        return {
+          cardType,
+          ...(cardType === "live"
+            ? { liveSource: metric.liveSource || "projects" }
+            : {}),
+          value: cardType === "live" ? "" : metric.value.trim(),
+          ...(metric.prefix?.trim() ? { prefix: metric.prefix } : {}),
+          ...(metric.suffix?.trim() ? { suffix: metric.suffix } : {}),
+          label: metric.label.trim(),
+          description: metric.description.trim(),
+        };
+      }),
       sectionHeaders: SECTION_HEADER_FIELD_RULES.reduce<SectionHeaders>(
         (acc, rule) => {
           acc[rule.key] = (draftHeaders[rule.key] || "").trim();
@@ -836,7 +884,7 @@ export function SkillsImpactManager({
   const metricsSectionNode = (
     <div className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3.5 sm:p-6 space-y-4 sm:space-y-5 min-w-0">
         <SectionHeader
-          eyebrow="Chapter 04"
+          eyebrow="Chapter 05"
           title="2. Impact Metrics (Animated Counters)"
           size="sm"
           withDivider
@@ -861,174 +909,28 @@ export function SkillsImpactManager({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {draftMetrics.map((metric, idx) => {
             const metricKey = metricIds[idx] ?? `${idx}`;
-            const trimmedValue = metric.value.trim();
-            const isPureNumber = /^\d+(\.\d+)?$/.test(trimmedValue);
             const isMetricDup =
               metric.label.trim() !== "" &&
               duplicateMetricLabels.has(metric.label.trim().toLowerCase());
 
             return (
-              <div
+              <ImpactMetricCardEditor
                 key={metricKey}
-                className="bg-(--bg-surface-2) border border-(--border-subtle) rounded-(--radius-control) p-3.5 sm:p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-(--border-subtle)">
-                  <div className="flex items-baseline gap-3 min-w-0">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-(--text-muted) shrink-0">
-                      Counter #{idx + 1}
-                    </span>
-                    <span className="font-display text-2xl text-(--text-accent) truncate">
-                      {isPureNumber ? (
-                        <AnimatedCounter
-                          value={Number(trimmedValue)}
-                          prefix={metric.prefix || ""}
-                          suffix={metric.suffix || ""}
-                          durationMs={900 + idx * 80}
-                        />
-                      ) : (
-                        <>
-                          {metric.prefix || ""}
-                          {metric.value}
-                          {metric.suffix || ""}
-                        </>
-                      )}
-                    </span>
-                  </div>
-
-                  <ActionMenuButton
-                    label={`Actions for Counter #${idx + 1}`}
-                    size="compact"
-                    items={buildReorderMenuItems({
-                      index: idx,
-                      total: draftMetrics.length,
-                      onMoveUp: () => handleMoveMetric(idx, -1),
-                      onMoveDown: () => handleMoveMetric(idx, 1),
-                      removeLabel: "Remove Counter",
-                      canRemove: draftMetrics.length > 1,
-                      onRemove: () => handleRemoveMetric(idx),
-                    })}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-                  <TextField
-                    id={`metric-prefix-${metricKey}`}
-                    label="Prefix"
-                    value={metric.prefix || ""}
-                    onChange={(prefix) => {
-                      setDraftMetrics((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? {
-                                ...item,
-                                prefix: prefix === "" ? undefined : prefix,
-                              }
-                            : item
-                        )
-                      );
-                    }}
-                    validate={(val) =>
-                      validateMetricAffix(val, `Counter #${idx + 1} Prefix`)
-                    }
-                    required={false}
-                    maxLength={12}
-                    mono
-                    trimOnBlur={false}
-                    forceTouched={forceTouched}
-                  />
-
-                  <TextField
-                    id={`metric-value-${metricKey}`}
-                    label="Value"
-                    value={metric.value}
-                    onChange={(value) => {
-                      setDraftMetrics((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, value } : item
-                        )
-                      );
-                    }}
-                    validate={(val) =>
-                      validateMetricValue(val, `Counter #${idx + 1} Value`)
-                    }
-                    required
-                    minLength={1}
-                    maxLength={12}
-                    mono
-                    inputClassName="font-bold text-(--text-accent)"
-                    forceTouched={forceTouched}
-                  />
-
-                  <TextField
-                    id={`metric-suffix-${metricKey}`}
-                    label="Suffix"
-                    value={metric.suffix || ""}
-                    onChange={(suffix) => {
-                      setDraftMetrics((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? {
-                                ...item,
-                                suffix: suffix === "" ? undefined : suffix,
-                              }
-                            : item
-                        )
-                      );
-                    }}
-                    validate={(val) =>
-                      validateMetricAffix(val, `Counter #${idx + 1} Suffix`)
-                    }
-                    required={false}
-                    maxLength={12}
-                    mono
-                    trimOnBlur={false}
-                    forceTouched={forceTouched}
-                  />
-                </div>
-
-                <TextField
-                  id={`metric-label-${metricKey}`}
-                  label="Metric Title"
-                  value={metric.label}
-                  onChange={(label) => {
-                    setDraftMetrics((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, label } : item
-                      )
-                    );
-                  }}
-                  required
-                  minLength={3}
-                  maxLength={60}
-                  showCounter
-                  forceTouched={forceTouched}
-                  hint={
-                    isMetricDup
-                      ? "Duplicate metric title — differentiate counter titles."
-                      : undefined
-                  }
-                />
-
-                <MessageField
-                  id={`metric-desc-${metricKey}`}
-                  label={`Counter #${idx + 1} Description`}
-                  value={metric.description}
-                  onChange={(description) => {
-                    setDraftMetrics((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { ...item, description } : item
-                      )
-                    );
-                  }}
-                  rows={2}
-                  required
-                  minLength={10}
-                  maxLength={220}
-                  showCounter
-                  expandableOnMobile
-                  forceTouched={forceTouched}
-                />
-              </div>
+                metric={metric}
+                metricKey={metricKey}
+                index={idx}
+                totalCount={draftMetrics.length}
+                isDuplicateLabel={isMetricDup}
+                forceTouched={forceTouched}
+                livePreviewCounts={livePreviewCounts}
+                onChange={(nextMetric) =>
+                  setDraftMetrics((prev) =>
+                    prev.map((item, i) => (i === idx ? nextMetric : item))
+                  )
+                }
+                onMove={(dir) => handleMoveMetric(idx, dir)}
+                onRemove={() => handleRemoveMetric(idx)}
+              />
             );
           })}
         </div>
@@ -1036,43 +938,16 @@ export function SkillsImpactManager({
   );
 
   const headersSectionNode = (
-    <div className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-3.5 sm:p-6 space-y-4 sm:space-y-5 min-w-0">
-        <SectionHeader
-          eyebrow="Global Copy"
-          title="3. Section Headings, Subtitles & Footer Copy"
-          size="sm"
-          withDivider
-          rightSlot={
-            <InfoTooltip
-              label="Global section headings & footer labels"
-              content="Edits eyebrows, section titles, subtitles, and footer text labels live across the public portfolio without touching code."
-            />
-          }
-        />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
-          {SECTION_HEADER_FIELD_RULES.map((rule) => (
-            <TextField
-              key={rule.key}
-              id={`section-header-${rule.key}`}
-              label={rule.label}
-              value={draftHeaders[rule.key] || ""}
-              onChange={(val) =>
-                setDraftHeaders((prev) => ({
-                  ...prev,
-                  [rule.key]: val,
-                }))
-              }
-              required
-              minLength={rule.minLength}
-              maxLength={rule.maxLength}
-              showCounter
-              mono={Boolean(rule.mono)}
-              forceTouched={forceTouched}
-            />
-          ))}
-        </div>
-      </div>
+    <SectionHeadersEditor
+      headers={draftHeaders}
+      forceTouched={forceTouched}
+      onChangeHeader={(key, val) =>
+        setDraftHeaders((prev) => ({
+          ...prev,
+          [key]: val,
+        }))
+      }
+    />
   );
 
   const skillsPanels = [

@@ -1001,6 +1001,13 @@ export function AdminDashboardClient({
               skills={db.skills}
               impactMetrics={db.impactMetrics}
               sectionHeaders={db.sectionHeaders}
+              publishedProjectsCount={
+                db.projects.filter((p) => p.published !== false).length
+              }
+              publishedCertificatesCount={
+                (db.certificates || []).filter((c) => c.published !== false)
+                  .length
+              }
               onSave={async (payload) => {
                 await handleSavePartial(payload);
               }}

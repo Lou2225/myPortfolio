@@ -467,14 +467,17 @@ export function buildGlobalSearchEntries(
 
   // 5. Global Section Header Fields (dynamically sourced from SECTION_HEADER_FIELD_RULES)
   for (const rule of SECTION_HEADER_FIELD_RULES) {
+    const liveVal = (db.sectionHeaders[rule.key] || "").trim();
     entries.push({
       id: `section-header-${rule.key}`,
       title: rule.label,
-      subtitle: `Global section copy field (e.g. "${rule.placeholder}")`,
+      subtitle: liveVal
+        ? `Current: "${liveVal}"`
+        : `Global section copy field (${rule.group})`,
       badge: "Global Copy Field",
       badgeVariant: "neutral",
       iconKey: "field",
-      keywords: `${rule.label} ${rule.key} ${rule.placeholder} global copy section heading eyebrow subtitle footer`,
+      keywords: `${rule.label} ${rule.key} ${rule.group} ${liveVal} global copy section heading eyebrow subtitle footer`,
       priority: 11,
       action: {
         kind: "tab",

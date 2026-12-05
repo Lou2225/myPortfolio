@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Github,
+  Globe,
   Sparkles,
   Star,
 } from "lucide-react";
@@ -34,6 +35,7 @@ export function ProjectCard({
   const { trackEvent } = usePortfolio();
   const caseStudyHref = `/projects/${encodeURIComponent(project.id)}`;
   const isHorizontal = layout === "featured-horizontal";
+  const websiteUrl = (project.websiteUrl || "").trim();
   const liveUrl = (project.liveUrl || "").trim();
   const githubUrl = (project.githubUrl || "").trim();
 
@@ -157,7 +159,7 @@ export function ProjectCard({
             ))}
           </div>
 
-          <div className="flex items-center gap-2 w-full">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full">
             <Button
               href={caseStudyHref}
               variant="primary"
@@ -169,17 +171,37 @@ export function ProjectCard({
                 trackEvent("project_click", `${project.title} (Case Study)`)
               }
               aria-label={`Read full case study for ${project.title}`}
-              className="flex-1 h-8"
+              className="flex-1 min-w-30 h-8"
             >
               <span>Case Study</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </Button>
 
+            {websiteUrl && (
+              <Button
+                href={websiteUrl}
+                external
+                variant="secondary"
+                size="sm"
+                fullWidth
+                magnetic={false}
+                onClick={() =>
+                  trackEvent("project_click", `${project.title} (Website)`)
+                }
+                aria-label={`Visit website for ${project.title}`}
+                className="flex-1 min-w-28 h-8"
+              >
+                <Globe className="w-3.5 h-3.5 shrink-0" />
+                <span>Visit Site</span>
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+              </Button>
+            )}
+
             {liveUrl && (
               <Button
                 href={liveUrl}
                 external
-                variant="secondary"
+                variant={websiteUrl ? "outline" : "secondary"}
                 size="sm"
                 fullWidth
                 magnetic={false}
@@ -187,7 +209,7 @@ export function ProjectCard({
                   trackEvent("project_click", `${project.title} (Live Demo)`)
                 }
                 aria-label={`Visit live demo for ${project.title}`}
-                className="flex-1 h-8"
+                className="flex-1 min-w-28 h-8"
               >
                 <span>Live Demo</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />

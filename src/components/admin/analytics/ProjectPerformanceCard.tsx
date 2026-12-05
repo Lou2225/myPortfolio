@@ -81,7 +81,7 @@ export function ProjectPerformanceCard({
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-xs bg-brand" />
-              Live Demo
+              Site / Demo
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-xs bg-sky-400" />
@@ -170,7 +170,7 @@ export function ProjectPerformanceCard({
                             <div
                               style={{ width: `${demoPctOfRow}%` }}
                               className="h-full bg-brand"
-                              title={`Live Demo: ${proj.liveDemoClicks}`}
+                              title={`Site / Demo: ${proj.liveDemoClicks}`}
                             />
                           )}
                           {githubPctOfRow > 0 && (

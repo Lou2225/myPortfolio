@@ -27,28 +27,30 @@ export function createSocialPreviewImage(
   const textMuted = isLight ? "#6d675f" : "#807c75";
   const accentText = isLight ? palette.textOnLight : palette.textOnDark;
 
-  const monogram = (db.profile.monogram || "LV").slice(0, 3).toUpperCase();
-  const fullName = (db.profile.fullName || "Lou Diamond Lava Valdellon").toUpperCase();
-  const headline =
-    db.profile.headline || "Full-Stack Developer & Business Analytics";
-  const degree = db.profile.education.degree || "BS Information Technology";
-  const major = db.profile.education.major || "Business Analytics";
-  const graduationYear = db.profile.education.graduationYear || 2026;
+  const monogram = (db.profile.monogram || "P").slice(0, 3).toUpperCase();
+  const fullName = (
+    db.profile.fullName ||
+    [db.profile.name, db.profile.lastName].filter(Boolean).join(" ") ||
+    "Portfolio"
+  ).toUpperCase();
+  const headline = (db.profile.headline || "").trim();
+  const degreeLine = [db.profile.education.degree, db.profile.education.major]
+    .map((part) => (part || "").trim())
+    .filter(Boolean)
+    .join(" · ");
+  const graduationYear = db.profile.education.graduationYear || null;
 
   const rawBio = (db.profile.bio || "").trim();
   const bioSnippet =
-    rawBio.length > 145
-      ? `${rawBio.slice(0, 142).trimEnd()}...`
-      : rawBio || "End-to-end systems engineering across database, API, and frontend.";
+    rawBio.length > 145 ? `${rawBio.slice(0, 142).trimEnd()}...` : rawBio;
 
   const roles = db.profile.roles.slice(0, 4);
   const publishedProjectsCount = db.projects.filter(
     (p) => p.published !== false
   ).length;
   const contactTag =
-    db.profile.contact.location ||
-    db.profile.contact.email ||
-    "Full-Stack · Business Analytics";
+    (db.profile.contact.location || "").trim() ||
+    (db.profile.contact.email || "").trim();
 
   return new ImageResponse(
     (
@@ -104,18 +106,22 @@ export function createSocialPreviewImage(
                   color: accentText,
                 }}
               >
-                PORTFOLIO SYSTEM // CLASS OF {graduationYear}
+                {graduationYear
+                  ? `PORTFOLIO // CLASS OF ${graduationYear}`
+                  : "PORTFOLIO"}
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  fontSize: "15px",
-                  color: textMuted,
-                  letterSpacing: "0.06em",
-                }}
-              >
-                {degree} · {major}
-              </div>
+              {degreeLine && (
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: "15px",
+                    color: textMuted,
+                    letterSpacing: "0.06em",
+                  }}
+                >
+                  {degreeLine}
+                </div>
+              )}
             </div>
           </div>
 

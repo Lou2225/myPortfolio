@@ -62,6 +62,38 @@ export function getCategoryVariant(cat: VaultCategory) {
   }
 }
 
+export function getCategoryAccentTextClass(cat: VaultCategory): string {
+  switch (cat) {
+    case "academic":
+      return "text-amber-400";
+    case "government":
+      return "text-rose-400";
+    case "career":
+      return "text-sky-400";
+    case "legal":
+      return "text-brand";
+    case "personal":
+    default:
+      return "text-emerald-400";
+  }
+}
+
+export function getCategoryOverlayPillClass(cat: VaultCategory): string {
+  switch (cat) {
+    case "academic":
+      return "bg-zinc-950/92 text-amber-100 border-amber-400/55 shadow-md backdrop-blur-md";
+    case "government":
+      return "bg-zinc-950/92 text-rose-100 border-rose-400/60 shadow-md backdrop-blur-md";
+    case "career":
+      return "bg-zinc-950/92 text-sky-100 border-sky-400/55 shadow-md backdrop-blur-md";
+    case "legal":
+      return "bg-zinc-950/92 text-red-100 border-brand/70 shadow-md backdrop-blur-md";
+    case "personal":
+    default:
+      return "bg-zinc-950/92 text-zinc-100 border-white/25 shadow-md backdrop-blur-md";
+  }
+}
+
 export function getCategoryIcon(cat: VaultCategory, className = "w-3.5 h-3.5") {
   switch (cat) {
     case "academic":
@@ -300,16 +332,33 @@ export function VaultDocumentCard({
           </div>
         )}
 
-        {/* Top Badges */}
-        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1 pointer-events-none">
+        {/* Subtle top edge scrim so overlay pills stay crisp over white/bright scans */}
+        {(fileKind === "image" || fileKind === "pdf" || fileKind === "video") && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-linear-to-b from-black/50 via-black/15 to-transparent"
+          />
+        )}
+
+        {/* High-Contrast Top Overlay Badges */}
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 pointer-events-none">
           <StatusPill
             label={document.category}
             variant={getCategoryVariant(document.category)}
             size="xs"
+            icon={
+              <span className={getCategoryAccentTextClass(document.category)}>
+                {getCategoryIcon(document.category, "w-2.5 h-2.5")}
+              </span>
+            }
+            className={getCategoryOverlayPillClass(document.category)}
           />
           {document.pinned && (
-            <span className="p-1 rounded-(--radius-control) bg-amber-500/20 text-amber-400 border border-amber-500/40 shadow-xs">
-              <Pin className="w-3 h-3 text-amber-400 fill-current" />
+            <span
+              aria-label="Pinned document"
+              className="p-1.5 rounded-(--radius-control) bg-zinc-950/92 text-amber-300 border border-amber-400/60 shadow-md backdrop-blur-md"
+            >
+              <Pin className="w-3 h-3 text-amber-300 fill-current" />
             </span>
           )}
         </div>

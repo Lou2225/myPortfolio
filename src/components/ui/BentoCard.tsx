@@ -57,14 +57,14 @@ export function BentoCard({ category, index, className }: BentoCardProps) {
         </BodyText>
       </div>
 
-      {/* Structured Skills Grid surfacing both skill names & proficiency level */}
+      {/* Structured Skills Grid */}
       <div className="relative z-10 mt-5 pt-5 border-t border-(--border-subtle) grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
         {category.skills.map((skill) => (
           <div
             key={skill.name}
-            title={skill.level ? `${skill.name} — ${skill.level}` : skill.name}
+            title={skill.name}
             className={cn(
-              "inline-flex items-center justify-between gap-2 px-3 py-2 rounded-(--radius-control) border transition-colors duration-300 min-w-0",
+              "inline-flex items-center gap-2 px-3 py-2 rounded-(--radius-control) border transition-colors duration-300 min-w-0",
               skill.highlight
                 ? "bg-(--bg-badge-highlight) border-brand/45 text-(--text-accent)"
                 : "bg-(--bg-surface-2) border-(--border-subtle) text-(--text-secondary) group-hover:border-(--border-strong)"
@@ -88,19 +88,6 @@ export function BentoCard({ category, index, className }: BentoCardProps) {
                 {skill.name}
               </span>
             </span>
-
-            {skill.level && (
-              <span
-                className={cn(
-                  "text-[0.5625rem] font-mono uppercase tracking-[0.14em] shrink-0",
-                  skill.highlight
-                    ? "text-(--text-accent) font-semibold"
-                    : "text-(--text-muted)"
-                )}
-              >
-                {skill.level}
-              </span>
-            )}
           </div>
         ))}
       </div>

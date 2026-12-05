@@ -207,29 +207,41 @@ export function Contact() {
             variant="slide-left"
             className="lg:col-span-5 flex flex-col justify-between gap-6"
           >
-            <div>
-              <DisplayHeading as="h3" size="sm">
-                {sectionHeaders.contactFormTitle}
-              </DisplayHeading>
-              <BodyText size="xs" tone="secondary" className="mt-2">
-                {sectionHeaders.contactFormSubtitle}
-              </BodyText>
-            </div>
+            {(sectionHeaders.contactFormTitle?.trim() ||
+              sectionHeaders.contactFormSubtitle?.trim()) && (
+              <div>
+                {sectionHeaders.contactFormTitle?.trim() && (
+                  <DisplayHeading as="h3" size="sm">
+                    {sectionHeaders.contactFormTitle}
+                  </DisplayHeading>
+                )}
+                {sectionHeaders.contactFormSubtitle?.trim() && (
+                  <BodyText size="xs" tone="secondary" className="mt-2">
+                    {sectionHeaders.contactFormSubtitle}
+                  </BodyText>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5 w-full">
-              <div className="h-full p-4 rounded-(--radius-card) bg-(--bg-surface) border border-(--border-subtle) shadow-sm flex flex-col justify-center">
-                <MonoLabel as="span" tone="muted" className="block">
-                  Location
-                </MonoLabel>
-                <BodyText
-                  as="span"
-                  size="sm"
-                  tone="primary"
-                  className="mt-1 block"
-                >
-                  {profile.contact.location} (Open to Remote & On-Site)
-                </BodyText>
-              </div>
+              {profile.contact.location && (
+                <div className="h-full p-4 rounded-(--radius-card) bg-(--bg-surface) border border-(--border-subtle) shadow-sm flex flex-col justify-center">
+                  <MonoLabel as="span" tone="muted" className="block">
+                    Location
+                  </MonoLabel>
+                  <BodyText
+                    as="span"
+                    size="sm"
+                    tone="primary"
+                    className="mt-1 block"
+                  >
+                    {profile.contact.location}
+                    {sectionHeaders.contactLocationNote?.trim()
+                      ? ` (${sectionHeaders.contactLocationNote.trim()})`
+                      : ""}
+                  </BodyText>
+                </div>
+              )}
               <div className="h-full p-4 rounded-(--radius-card) bg-(--bg-surface) border border-(--border-subtle) shadow-sm flex flex-col justify-center">
                 <MonoLabel as="span" tone="muted" className="block">
                   Availability
@@ -257,7 +269,7 @@ export function Contact() {
                   Message Dispatched!
                 </DisplayHeading>
                 <BodyText size="xs" tone="secondary" className="max-w-sm mt-2">
-                  Thank you for reaching out. Your message is now stored in the Portfolio Management Inbox.
+                  Thank you for reaching out. Your message has been received and I&apos;ll get back to you soon.
                 </BodyText>
                 <Button
                   onClick={() => setStatus("idle")}

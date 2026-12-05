@@ -30,6 +30,12 @@ export function Story({
       : propPillars ?? [];
   const sectionHeaders = portfolio.sectionHeaders ?? propSectionHeaders;
   const displayAge = calculateAge(profile.birthDate) ?? profile.age;
+  const graduationLabel =
+    profile.storyGraduationLabel?.trim() ||
+    profile.education.status?.trim() ||
+    "Graduating";
+  const focusValue = profile.storyFocusValue?.trim() || "Full-Stack";
+  const focusLabel = profile.storyFocusLabel?.trim() || "Focus";
 
   if (
     !profile.storyHeading &&
@@ -81,7 +87,7 @@ export function Story({
                 {profile.education.graduationYear}
               </DisplayHeading>
               <MonoLabel tone="muted" className="block mt-0.5">
-                Graduating
+                {graduationLabel}
               </MonoLabel>
             </div>
             <div className="px-2">
@@ -91,10 +97,10 @@ export function Story({
                 tone="accent"
                 className="block"
               >
-                Full-Stack
+                {focusValue}
               </DisplayHeading>
               <MonoLabel tone="muted" className="block mt-0.5">
-                Focus
+                {focusLabel}
               </MonoLabel>
             </div>
           </div>

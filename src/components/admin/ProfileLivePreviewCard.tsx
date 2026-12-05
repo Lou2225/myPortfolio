@@ -34,9 +34,15 @@ export function ProfileLivePreviewCard({
   const fullDisplay =
     draft.fullName?.trim() ||
     [draft.name, draft.middleName, draft.lastName].filter(Boolean).join(" ") ||
-    "Lou Diamond Valdellon";
-  const tabTitle = `${draft.name} ${draft.lastName} — ${draft.headline}`;
-  const locationDisplay = draft.contact.location || "Philippines";
+    "Your Full Name";
+  const tabTitle = [
+    [draft.name, draft.lastName].filter(Boolean).join(" ").trim() ||
+      fullDisplay,
+    draft.headline?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" — ");
+  const locationDisplay = draft.contact.location || "Location not set";
 
   return (
     <div className="bg-(--bg-surface) border border-(--border-subtle) rounded-(--radius-card) p-4 sm:p-6 space-y-4 sm:space-y-5">
@@ -102,10 +108,7 @@ export function ProfileLivePreviewCard({
             />
             <TruncatedText
               as="p"
-              text={
-                draft.headline ||
-                "Full-Stack Developer & Business Analytics Specialist"
-              }
+              text={draft.headline || "Your Primary Headline"}
               clampClassName="whitespace-normal wrap-break-word"
               className="text-xs text-(--text-muted) mt-0.5 leading-snug block"
             />

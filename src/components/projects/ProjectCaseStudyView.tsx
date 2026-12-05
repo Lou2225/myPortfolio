@@ -20,6 +20,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Github,
+  Globe,
   Layers,
   Sparkles,
   Star,
@@ -42,6 +43,7 @@ export function ProjectCaseStudyView({
 }: ProjectCaseStudyViewProps) {
   const { trackEvent } = usePortfolio();
 
+  const websiteUrl = (project.websiteUrl || "").trim();
   const liveUrl = (project.liveUrl || "").trim();
   const githubUrl = (project.githubUrl || "").trim();
   const hasPositionMeta =
@@ -114,19 +116,34 @@ export function ProjectCaseStudyView({
               )}
             </div>
 
-            {(liveUrl || githubUrl) && (
+            {(websiteUrl || liveUrl || githubUrl) && (
               <div className="lg:col-span-4 flex flex-wrap lg:justify-end items-center gap-2.5">
+                {websiteUrl && (
+                  <Button
+                    href={websiteUrl}
+                    external
+                    variant="primary"
+                    size="md"
+                    onClick={() =>
+                      trackEvent("project_click", `${project.title} (Website)`)
+                    }
+                  >
+                    <Globe className="w-4 h-4 shrink-0" />
+                    <span>Visit Website</span>
+                    <ArrowUpRight className="w-4 h-4 shrink-0" />
+                  </Button>
+                )}
                 {liveUrl && (
                   <Button
                     href={liveUrl}
                     external
-                    variant="primary"
+                    variant={websiteUrl ? "secondary" : "primary"}
                     size="md"
                     onClick={() =>
                       trackEvent("project_click", `${project.title} (Live Demo)`)
                     }
                   >
-                    <span>Launch Live System</span>
+                    <span>Launch Live Demo</span>
                     <ArrowUpRight className="w-4 h-4 shrink-0" />
                   </Button>
                 )}
@@ -134,7 +151,7 @@ export function ProjectCaseStudyView({
                   <Button
                     href={githubUrl}
                     external
-                    variant={liveUrl ? "outline" : "secondary"}
+                    variant={websiteUrl || liveUrl ? "outline" : "secondary"}
                     size="md"
                     onClick={() =>
                       trackEvent("project_click", `${project.title} (GitHub)`)

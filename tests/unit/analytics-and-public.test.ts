@@ -353,4 +353,42 @@ describe("Public Portfolio DTO & Analytics Engine", () => {
     expect(brief).toContain("- **Goal Conversions (CV/Contact):** 1");
     expect(brief).toContain("## Top Projects");
   });
+
+  it("attributes (Website) project clicks onto the matching project's site/demo share", () => {
+    const nowMs = Date.UTC(2026, 10, 16, 12, 0, 0);
+    const seed = createTestPortfolioFixture();
+    const projectA = seed.projects[0];
+
+    const db: PortfolioDatabase = {
+      ...seed,
+      analytics: [
+        {
+          id: "ev_web_1",
+          type: "project_click",
+          target: `${projectA.title} (Website)`,
+          createdAt: new Date(nowMs - 60_000).toISOString(),
+          sessionId: "sess_web",
+          device: "desktop",
+        },
+        {
+          id: "ev_gh_1",
+          type: "project_click",
+          target: `${projectA.title} (GitHub)`,
+          createdAt: new Date(nowMs - 30_000).toISOString(),
+          sessionId: "sess_web",
+          device: "desktop",
+        },
+      ],
+    };
+
+    const summary = buildAnalyticsSnapshot(db, {
+      range: "7d",
+      mode: "events",
+      nowMs,
+    });
+    const matched = summary.projects.find((p) => p.id === projectA.id);
+    expect(matched?.liveDemoClicks).toBe(1);
+    expect(matched?.githubClicks).toBe(1);
+    expect(matched?.totalClicks).toBe(2);
+  });
 });

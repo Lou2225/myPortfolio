@@ -28,8 +28,14 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const db = await getPortfolioContent();
   const customLogo = (db.profile.monogramImageUrl || "").trim();
-  const displayName = db.profile.fullName || "Lou Diamond Lava Valdellon";
-  const shortTitle = `${db.profile.name || "Lou Diamond"} ${db.profile.lastName || "Valdellon"}`;
+  const shortTitle =
+    [db.profile.name, db.profile.lastName]
+      .map((part) => (part || "").trim())
+      .filter(Boolean)
+      .join(" ") ||
+    (db.profile.fullName || "").trim() ||
+    "Portfolio";
+  const displayName = (db.profile.fullName || "").trim() || shortTitle;
   const iconList = customLogo
     ? [{ url: customLogo }]
     : [
@@ -40,8 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const pageTitle = shortTitle;
   const pageDescription =
-    db.profile.bio ||
-    "Graduating BSIT in Business Analytics & Full-Stack Developer. Stepped up as lead developer to build end-to-end systems from database schemas to interactive user interfaces.";
+    (db.profile.bio || "").trim() || (db.profile.headline || "").trim();
 
   const dynamicKeywords = Array.from(
     new Set(
@@ -107,7 +112,7 @@ export async function generateMetadata(): Promise<Metadata> {
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
-      title: db.profile.monogram || "LDV",
+      title: (db.profile.monogram || shortTitle).slice(0, 12),
     },
   };
 }

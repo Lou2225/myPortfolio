@@ -37,17 +37,31 @@ export function CertificateCard({
     certificate.thumbnailUrl?.trim() ||
     (!isPdf && hasFileUrl ? certificate.fileUrl : null);
 
-  const getCategoryVariant = (cat: Certificate["category"]) => {
+  const getCategoryOverlayPillClass = (cat: Certificate["category"]) => {
     switch (cat) {
       case "academic":
-        return "warning" as const;
+        return "bg-zinc-950/92 text-amber-200 border-amber-400/55 shadow-md backdrop-blur-md";
       case "analytics":
-        return "accent" as const;
+        return "bg-zinc-950/92 text-red-200 border-brand/65 shadow-md backdrop-blur-md";
       case "fullstack":
-        return "solid" as const;
+        return "bg-zinc-950/92 text-sky-200 border-sky-400/55 shadow-md backdrop-blur-md";
       case "industry":
       default:
-        return "success" as const;
+        return "bg-zinc-950/92 text-emerald-200 border-emerald-400/55 shadow-md backdrop-blur-md";
+    }
+  };
+
+  const getCategoryDotClass = (cat: Certificate["category"]) => {
+    switch (cat) {
+      case "academic":
+        return "bg-amber-400";
+      case "analytics":
+        return "bg-brand";
+      case "fullstack":
+        return "bg-sky-400";
+      case "industry":
+      default:
+        return "bg-emerald-400";
     }
   };
 
@@ -101,15 +115,33 @@ export function CertificateCard({
           </div>
         )}
 
+        {/* Subtle top edge scrim so overlay pill stays readable on bright certificate scans */}
+        {(previewSource || isPdf) && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-linear-to-b from-black/50 via-black/15 to-transparent"
+          />
+        )}
+
         {/* Hover inspection sheen overlay */}
         <div className="absolute inset-0 bg-(--bg-canvas)/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
 
-        {/* Top Badges */}
+        {/* High-Contrast Top Badge */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
           <StatusPill
             label={certificate.category}
-            variant={getCategoryVariant(certificate.category)}
+            variant="neutral"
             size="xs"
+            icon={
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "w-1.5 h-1.5 rounded-full shrink-0",
+                  getCategoryDotClass(certificate.category)
+                )}
+              />
+            }
+            className={getCategoryOverlayPillClass(certificate.category)}
           />
         </div>
       </div>

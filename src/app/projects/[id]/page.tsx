@@ -63,7 +63,13 @@ export async function generateMetadata({
   }
 
   const { project } = resolved;
-  const shortTitle = `${db.profile.name || "Lou Diamond"} ${db.profile.lastName || "Valdellon"}`;
+  const shortTitle =
+    [db.profile.name, db.profile.lastName]
+      .map((part) => (part || "").trim())
+      .filter(Boolean)
+      .join(" ") ||
+    (db.profile.fullName || "").trim() ||
+    "Portfolio";
   const title = `${project.title} — ${shortTitle}`;
   const description = project.description || project.outcome;
 

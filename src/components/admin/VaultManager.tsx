@@ -14,6 +14,10 @@ import {
 import { VaultViewerModal } from "@/components/admin/vault/VaultViewerModal";
 import { VaultEditModal } from "@/components/admin/vault/VaultEditModal";
 import {
+  VaultFolderDefinition,
+  VaultFolderView,
+} from "@/components/admin/vault/VaultFolderView";
+import {
   VaultUploadItem,
   VaultUploadTray,
 } from "@/components/admin/vault/VaultUploadTray";
@@ -34,10 +38,12 @@ import { InfoTooltip, Tooltip } from "@/components/ui/Tooltip";
 import { AnimatedCounter } from "@/components/motion/AdminMotion";
 import { announceBrandPortalStatus } from "@/lib/brandPortalStatus";
 import {
+  ArrowLeft,
   ArrowUpDown,
   ArrowUpRight,
   Check,
   ChevronDown,
+  ChevronRight,
   Download,
   Edit2,
   Eye,
@@ -80,15 +86,32 @@ const DEFAULT_STATS: VaultStats = {
   },
 };
 
-const CATEGORIES: {
-  id: VaultCategory;
-  label: string;
-}[] = [
-  { id: "academic", label: "Academic Records" },
-  { id: "government", label: "Government IDs" },
-  { id: "career", label: "Career & Contracts" },
-  { id: "legal", label: "Legal & Financial" },
-  { id: "personal", label: "Personal Files" },
+const CATEGORIES: readonly VaultFolderDefinition[] = [
+  {
+    id: "academic",
+    label: "Academic Records",
+    hint: "TOR, Diplomas, Transcripts & Honors",
+  },
+  {
+    id: "government",
+    label: "Government IDs",
+    hint: "National ID, Driver's License, Passports & Clearances",
+  },
+  {
+    id: "career",
+    label: "Career & Contracts",
+    hint: "Employment, NDAs, COE & Offers",
+  },
+  {
+    id: "legal",
+    label: "Legal & Financial",
+    hint: "Tax, Receipts, Payment QRs & Legal",
+  },
+  {
+    id: "personal",
+    label: "Personal Files",
+    hint: "Medical, Private Notes & Miscellaneous",
+  },
 ];
 
 const SORT_OPTIONS = [
@@ -169,6 +192,14 @@ export function VaultManager() {
   const [uploadQueue, setUploadQueue] = useState<VaultUploadItem[]>([]);
   const [uploadCategory, setUploadCategory] =
     useState<VaultCategory>("personal");
+  const pendingUploadCategoryRef = useRef<VaultCategory | null>(null);
+
+  const handleSelectCategory = (next: VaultCategory | "all") => {
+    setActiveCategory(next);
+    if (next !== "all") {
+      setUploadCategory(next);
+    }
+  };
 
   const isUploading = uploadQueue.some(
     (item) =>
@@ -389,9 +420,16 @@ export function VaultManager() {
     }
   };
 
-  const handleUploadFiles = async (files: FileList | File[]) => {
+  const handleUploadFiles = async (
+    files: FileList | File[],
+    explicitCategory?: VaultCategory
+  ) => {
     const fileList = Array.from(files || []);
     if (fileList.length === 0) return;
+
+    const targetCategory =
+      explicitCategory ?? pendingUploadCategoryRef.current ?? uploadCategory;
+    pendingUploadCategoryRef.current = null;
 
     const batchItems: VaultUploadItem[] = fileList.map((file, idx) => {
       const safeName =
@@ -403,7 +441,7 @@ export function VaultManager() {
         filename: safeName,
         fileSize: file.size,
         mimeType: file.type || "application/octet-stream",
-        category: uploadCategory,
+        category: targetCategory,
         progress: 0,
         status: "queued",
       };
@@ -419,6 +457,7 @@ export function VaultManager() {
       tone: "saving",
       label: "Vault Upload",
       detail: `Uploading ${batchItems.length} file${batchItems.length === 1 ? "" : "s"} to Vault...`,
+      durationMs: 0,
     });
 
     let successCount = 0;
@@ -450,15 +489,40 @@ export function VaultManager() {
     }
   };
 
+  const handleUploadToFolder = (
+    category: VaultCategory,
+    droppedFiles?: FileList | File[]
+  ) => {
+    setUploadCategory(category);
+    if (droppedFiles && droppedFiles.length > 0) {
+      void handleUploadFiles(droppedFiles, category);
+      return;
+    }
+    pendingUploadCategoryRef.current = category;
+    fileInputRef.current?.click();
+  };
+
   const handleRetryUpload = async (id: string) => {
     const target = uploadQueue.find((i) => i.id === id);
     if (!target) return;
+    announceBrandPortalStatus({
+      tone: "saving",
+      label: "Retrying Upload",
+      detail: `Uploading ${target.filename} to Vault...`,
+      durationMs: 0,
+    });
     const ok = await uploadSingleItem(target);
     if (ok) {
       announceBrandPortalStatus({
         tone: "live",
         label: "Retry Complete",
         detail: `Stored ${target.filename} in Vault`,
+      });
+    } else {
+      announceBrandPortalStatus({
+        tone: "error",
+        label: "Retry Failed",
+        detail: `Could not upload ${target.filename}`,
       });
     }
   };
@@ -480,6 +544,14 @@ export function VaultManager() {
 
   // 3. Edit Metadata Mutation
   const editMutation = useMutation({
+    onMutate: (payload) => {
+      announceBrandPortalStatus({
+        tone: "saving",
+        label: "Saving File",
+        detail: `Updating "${payload.title}" in Vault...`,
+        durationMs: 0,
+      });
+    },
     mutationFn: async (payload: {
       id: string;
       title: string;
@@ -536,6 +608,14 @@ export function VaultManager() {
 
   // 5. Delete Mutation
   const deleteMutation = useMutation({
+    onMutate: () => {
+      announceBrandPortalStatus({
+        tone: "saving",
+        label: "Deleting File",
+        detail: "Removing file and encrypted record...",
+        durationMs: 0,
+      });
+    },
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/admin/vault?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -651,7 +731,10 @@ export function VaultManager() {
             variant="secondary"
             size="sm"
             fullWidth
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              pendingUploadCategoryRef.current = null;
+              fileInputRef.current?.click();
+            }}
             className="h-10 px-3 sm:px-4 font-mono"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -796,12 +879,12 @@ export function VaultManager() {
                       role="button"
                       tabIndex={0}
                       onClick={() =>
-                        setActiveCategory(isSelected ? "all" : cat)
+                        handleSelectCategory(isSelected ? "all" : cat)
                       }
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setActiveCategory(isSelected ? "all" : cat);
+                          handleSelectCategory(isSelected ? "all" : cat);
                         }
                       }}
                       className={cn(
@@ -1066,7 +1149,10 @@ export function VaultManager() {
                   type="button"
                   variant="primary"
                   size="sm"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={() => {
+                    pendingUploadCategoryRef.current = null;
+                    fileInputRef.current?.click();
+                  }}
                   className="h-8 px-3 text-xs gap-1.5 font-mono"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -1166,7 +1252,7 @@ export function VaultManager() {
                         role="menuitemradio"
                         aria-checked={selected}
                         onClick={() => {
-                          setActiveCategory(tab.id);
+                          handleSelectCategory(tab.id);
                           close();
                         }}
                         className={cn(
@@ -1204,7 +1290,7 @@ export function VaultManager() {
             <Tabs
               items={filterTabs}
               value={activeCategory}
-              onChange={setActiveCategory}
+              onChange={handleSelectCategory}
               ariaLabel="Filter vault documents"
               size="sm"
               variant="accent"
@@ -1395,9 +1481,69 @@ export function VaultManager() {
         </div>
       </div>
 
-      {/* Row 3: Documents View: Grid vs Responsive List/Table with TabPanel */}
+      {/* Row 3: Folder Directory in All Tab (when not searching) vs Documents Grid/Table */}
       <TabPanel activeKey={activeCategory}>
-        {filteredDocuments.length === 0 ? (
+        {activeCategory !== "all" && (() => {
+          const activeFolder = CATEGORIES.find((c) => c.id === activeCategory);
+          const folderBytes = filteredDocuments.reduce(
+            (sum, d) => sum + (d.fileSize ?? d.fileSizeBytes ?? 0),
+            0
+          );
+          return (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-(--radius-card) bg-(--bg-surface) border border-(--border-subtle)">
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCategory("all")}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-(--radius-control) bg-(--bg-surface-2) border border-(--border-subtle) hover:border-brand/55 text-[11px] font-mono text-(--text-primary) hover:text-(--text-accent) transition-colors cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+                  <span>All Folders</span>
+                </button>
+                <ChevronRight
+                  className="w-3.5 h-3.5 text-(--text-muted) shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-(--text-primary) truncate">
+                  <span className="text-(--text-accent) shrink-0">
+                    {getCategoryIcon(activeCategory, "w-3.5 h-3.5")}
+                  </span>
+                  <span className="truncate">
+                    {activeFolder?.label ?? activeCategory}
+                  </span>
+                </span>
+                <span className="hidden sm:inline text-[11px] font-mono text-(--text-muted) tabular-nums shrink-0">
+                  · {filteredDocuments.length}{" "}
+                  {filteredDocuments.length === 1 ? "file" : "files"} ·{" "}
+                  {formatBytes(folderBytes)}
+                </span>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleUploadToFolder(activeCategory)}
+                className="h-7.5 px-2.5 text-[11px] gap-1.5 font-mono shrink-0"
+              >
+                <Plus className="w-3 h-3" aria-hidden="true" />
+                <span>Upload to Folder</span>
+              </Button>
+            </div>
+          );
+        })()}
+
+        {activeCategory === "all" && !searchQuery.trim() ? (
+          <VaultFolderView
+            folders={CATEGORIES}
+            documents={documents}
+            viewMode={viewMode}
+            sortBy={sortBy}
+            onOpenFolder={(cat) => handleSelectCategory(cat)}
+            onUploadToFolder={handleUploadToFolder}
+            formatBytes={formatBytes}
+          />
+        ) : filteredDocuments.length === 0 ? (
           <div
             data-cascade
             className="p-10 sm:p-16 text-center border border-dashed border-(--border-subtle) rounded-(--radius-card) bg-(--bg-surface)/40 flex flex-col items-center justify-center gap-3"

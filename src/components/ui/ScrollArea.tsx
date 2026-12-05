@@ -9,6 +9,7 @@ export interface ScrollAreaProps extends React.HTMLAttributes<HTMLDivElement> {
   fadeEdges?: boolean;
   scrollbarVariant?: "default" | "accent" | "hidden";
   viewportClassName?: string;
+  viewportRef?: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }
 
@@ -19,16 +20,27 @@ export function ScrollArea({
   scrollbarVariant = "default",
   className,
   viewportClassName,
+  viewportRef: externalViewportRef,
   style,
   children,
   ...props
 }: ScrollAreaProps) {
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const internalViewportRef = useRef<HTMLDivElement | null>(null);
   const [canScrollStart, setCanScrollStart] = useState(false);
   const [canScrollEnd, setCanScrollEnd] = useState(false);
 
+  const assignViewportRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      internalViewportRef.current = node;
+      if (externalViewportRef) {
+        externalViewportRef.current = node;
+      }
+    },
+    [externalViewportRef]
+  );
+
   const checkScrollEdges = useCallback(() => {
-    const el = viewportRef.current;
+    const el = internalViewportRef.current;
     if (!el || !fadeEdges) return;
 
     if (orientation === "horizontal") {
@@ -45,7 +57,7 @@ export function ScrollArea({
   }, [fadeEdges, orientation]);
 
   useEffect(() => {
-    const el = viewportRef.current;
+    const el = internalViewportRef.current;
     if (!el || !fadeEdges) return;
 
     const rafId = requestAnimationFrame(checkScrollEdges);
@@ -90,7 +102,7 @@ export function ScrollArea({
 
       {/* Scrollable Viewport (data-lenis-prevent isolates inner wheel/touch scroll) */}
       <div
-        ref={viewportRef}
+        ref={assignViewportRef}
         data-lenis-prevent
         style={{
           maxHeight:

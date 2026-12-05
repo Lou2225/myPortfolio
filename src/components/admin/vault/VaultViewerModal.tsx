@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import type { VaultDocument } from "@/types/vault";
 import { ModalShell } from "@/components/ui/ModalShell";
+import { ScrollArea } from "@/components/ui/ScrollArea";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { PdfDocumentCanvas } from "@/components/common/PdfDocumentCanvas";
 import {
@@ -111,7 +112,13 @@ function VaultImagePreview({
   }
 
   return (
-    <div className="w-full h-full flex items-center justify-center overflow-auto">
+    <ScrollArea
+      orientation="both"
+      fadeEdges={false}
+      scrollbarVariant="accent"
+      className="w-full h-full"
+      viewportClassName="flex items-center justify-center pr-0"
+    >
       <div
         className="relative rounded-lg overflow-hidden border border-(--border-subtle) shadow-2xl bg-black/20 transition-transform duration-150 origin-center"
         style={
@@ -130,7 +137,7 @@ function VaultImagePreview({
           unoptimized
         />
       </div>
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -381,9 +388,12 @@ function VaultTextPreview({
       </div>
 
       {/* Scrollable Content Stage */}
-      <div
-        data-lenis-prevent
-        className="flex-1 min-h-0 overflow-auto overscroll-contain bg-(--bg-canvas)/60"
+      <ScrollArea
+        orientation="both"
+        fadeEdges={false}
+        scrollbarVariant="accent"
+        className="flex-1 min-h-0 bg-(--bg-canvas)/60"
+        viewportClassName="overscroll-contain pr-0"
       >
         {isCsv && csvMode === "table" && csvRows.length > 0 ? (
           <table className="w-full text-left border-collapse text-xs font-mono">
@@ -439,7 +449,7 @@ function VaultTextPreview({
             ))}
           </div>
         )}
-      </div>
+      </ScrollArea>
     </div>
   );
 }
@@ -566,9 +576,12 @@ function VaultExtractPreview({
           </button>
         </div>
 
-        <div
-          data-lenis-prevent
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-8"
+        <ScrollArea
+          orientation="vertical"
+          fadeEdges
+          scrollbarVariant="accent"
+          className="flex-1 min-h-0"
+          viewportClassName="overscroll-contain p-5 sm:p-8"
         >
           {payload.text ? (
             <div className="text-sm leading-relaxed text-(--text-primary) whitespace-pre-wrap wrap-break-word">
@@ -579,7 +592,7 @@ function VaultExtractPreview({
               No text paragraphs were found in this document. Download the DOCX file to view embedded images or shapes.
             </p>
           )}
-        </div>
+        </ScrollArea>
       </div>
     );
   }
@@ -597,9 +610,12 @@ function VaultExtractPreview({
         </span>
       </div>
 
-      <div
-        data-lenis-prevent
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-(--border-subtle)/60"
+      <ScrollArea
+        orientation="vertical"
+        fadeEdges
+        scrollbarVariant="accent"
+        className="flex-1 min-h-0"
+        viewportClassName="overscroll-contain divide-y divide-(--border-subtle)/60 pr-0"
       >
         {entries.length === 0 ? (
           <p className="p-8 text-center text-xs font-mono text-(--text-muted)">
@@ -629,7 +645,7 @@ function VaultExtractPreview({
             </div>
           ))
         )}
-      </div>
+      </ScrollArea>
     </div>
   );
 }
@@ -821,10 +837,18 @@ export function VaultViewerModal({
         )}
 
         {/* Content Viewer Body */}
-        <div
-          ref={scrollContainerRef}
-          data-lenis-prevent
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-auto overscroll-contain bg-(--bg-canvas) relative p-2.5 sm:p-4 flex items-center justify-center"
+        <ScrollArea
+          orientation="both"
+          viewportRef={scrollContainerRef}
+          fadeEdges={false}
+          scrollbarVariant="accent"
+          className="flex-1 min-h-0 bg-(--bg-canvas)"
+          viewportClassName={cn(
+            "overscroll-contain p-2.5 sm:p-4 pr-2.5 sm:pr-4",
+            isPdf
+              ? "flex flex-col items-center"
+              : "flex items-center justify-center"
+          )}
         >
           {isPdf ? (
             <div className="w-full h-full flex flex-col items-center">
@@ -954,7 +978,7 @@ export function VaultViewerModal({
               </a>
             </div>
           )}
-        </div>
+        </ScrollArea>
 
         {/* Footer Info Bar */}
         <div className="flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 sm:py-3 border-t border-(--border-subtle) bg-(--bg-surface-2) text-[11px] sm:text-xs text-(--text-muted) shrink-0">

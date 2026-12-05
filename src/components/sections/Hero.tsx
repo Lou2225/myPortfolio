@@ -122,7 +122,16 @@ export function Hero() {
           </h1>
 
           <Eyebrow withDot pulseDot className="mb-1.5 sm:mb-2">
-            CH // 00 · Class of {profile.education.graduationYear} · BSIT
+            {profile.heroEyebrow?.trim() ||
+              [
+                "CH // 00",
+                profile.education.graduationYear
+                  ? `Class of ${profile.education.graduationYear}`
+                  : "",
+                profile.education.degree?.trim() || "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
           </Eyebrow>
 
           <h2 className="font-display text-[calc(clamp(1.25rem,0.95rem+2vw,2.25rem)*var(--public-scale,1))] md:text-[calc(clamp(1.2rem,0.85rem+1.6vw,2.25rem)*var(--public-scale,1))] [@media(max-height:640px)_and_(min-width:640px)]:text-[calc(clamp(1.0625rem,0.85rem+1vw,1.5rem)*var(--public-scale,1))] uppercase tracking-tight text-(--text-primary) leading-[1.06] flex flex-col [@media(max-height:640px)_and_(min-width:640px)]:grid [@media(max-height:640px)_and_(min-width:640px)]:grid-cols-2 [@media(max-height:640px)_and_(min-width:640px)]:gap-x-4 [@media(max-height:640px)_and_(min-width:640px)]:gap-y-0.5">
@@ -261,7 +270,10 @@ export function Hero() {
         </a>
 
         <MonoLabel tone="secondary" className="hidden sm:inline">
-          00 // PROLOGUE — {profile.education.major}
+          00 // PROLOGUE
+          {profile.education.major?.trim()
+            ? ` — ${profile.education.major.trim()}`
+            : ""}
         </MonoLabel>
       </div>
 
